@@ -31,7 +31,6 @@ JSKOS Server implements the JSKOS API web service and storage for [JSKOS] data s
   - [GET /openapi.json](#get-openapijson)
   - [GET /checkAuth](#get-checkauth)
   - [POST /validate](#post-validate)
-  - [GET /validate](#get-validate)
   - [GET /data](#get-data)
   - [GET /concordances](#get-concordances)
   - [GET /concordances/:\_id](#get-concordances_id)
@@ -1078,19 +1077,6 @@ If neither `type` nor `knownSchemes` are specified, concept schemes in the data 
     ]
   ]
   ```
-
-### GET /validate
-Same as [POST /validate](#post-validate) but JSKOS data to be validated is passed via URL.
-
-* **URL Params**
-
-  `url=[url]` URL to load JSKOS data from
-
-  `type=[type]` see [POST /validate](#post-validate)
-
-  `unknownFields=[boolean]` see [POST /validate](#post-validate)
-
-  `knownSchemes=[boolean]` see [POST /validate](#post-validate)
 
 ### GET /data
 Returns data for a certain URI or URIs. Can return concept schemes, concepts, concordances, mappings, annotations, and registries. This endpoint does not offer pagination via `limit` and `offset`. It will always return all results. Furthermore, there is no certain order to the result set (but it should be consistent across requests). If a certain type of data requires authentication and the user is not authenticated, that type of data will simply not be returned.
