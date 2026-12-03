@@ -1,5 +1,32 @@
 import info from "../package.json" with { type: "json" }
 
+const readmeUrl = "https://github.com/gbv/jskos-server"
+
+const parameters = {
+  id: {
+    name: "id",
+    in: "path",
+    required: true,
+    description: "Identifier of the item",
+    schema: { type: "string" },
+  },
+}
+
+/**
+ * Returns references to shared parameters of the OpenAPI Description.
+ *
+ * @param {...string} names names of parameters in `components.parameters`
+ * @returns {Array<Object>} OpenAPI Reference Objects
+ */
+export function parameterRefs(...names) {
+  return names.map(name => {
+    if (!(name in parameters)) {
+      throw new Error(`Unknown OpenAPI parameter: ${name}`)
+    }
+    return { $ref: `#/components/parameters/${name}` }
+  })
+}
+
 export class OpenAPI {
   constructor(config) {
     this.baseUrl = config.baseUrl
@@ -10,39 +37,42 @@ export class OpenAPI {
         version: info.apiVersion,
       },
       servers: [{
-        title: config.title,
-        url: config.baseUrl,
+        name: config.title,
+        url: config.baseUrl.replace(/\/$/, ""),
         "x-version": info.version,
       }],
       paths: {},
+      components: { parameters },
       externalDocs: {
         description: "full documentation",
-        url: "https://github.com/gbv/jskos-server#readme",
+        url: `${readmeUrl}#readme`,
       },
     }
 
     if (config.auth) {
-      this.description.components = {
-        securitySchemes: {
-          bearerJWT: {
-            // TODO: algorithm, key, server
-            type: "http",
-            scheme: "bearer",
-            bearerFormat: "JWT",
-          },
+      this.description.components.securitySchemes = {
+        bearerJWT: {
+          // TODO: algorithm, key, server
+          type: "http",
+          scheme: "bearer",
+          bearerFormat: "JWT",
         },
       }
     }
   }
 
   addPath(path, item) {
+    path = path.replace(/(.)\/$/, "$1")
     this.description.paths[path] = item
     for (let method in item) {
-      path = path.replaceAll("{",":_").replaceAll(/[^a-z_]/g,"")
+      const readmePath = path.replaceAll("{",":_").replaceAll(/[^a-z_]/g,"")
       item[method].externalDocs = {
         description: "documentation",
-        url: `https://github.com/gbv/jskos-server#${method}-${path}`,
+        url: `${readmeUrl}#${method}-${readmePath}`,
       }
+    }
+    if (path.includes("{id}")) {
+      item.parameters = parameterRefs("id")
     }
   }
 

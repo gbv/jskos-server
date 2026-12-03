@@ -13,6 +13,7 @@ import config from "../config/index.js"
 import jwt from "jsonwebtoken"
 
 import { validateStatus } from "../config/setup.js"
+import { Validator } from "@seriousme/openapi-schema-validator"
 
 const user = {
   uri: "http://test.user",
@@ -276,7 +277,7 @@ describe("Express Server", () => {
           const openapi = res.body.paths
           assert.deepEqual(Object.keys(openapi).sort(), [
             "/ancestors",
-            "/annotations/",
+            "/annotations",
             "/annotations/{id}",
             "/checkAuth",
             "/concepts",
@@ -284,10 +285,10 @@ describe("Express Server", () => {
             "/concepts/narrower",
             "/concepts/search",
             "/concepts/suggest",
-            "/concordances/",
+            "/concordances",
             "/concordances/{id}",
             "/data",
-            "/mappings/",
+            "/mappings",
             "/mappings/apply",
             "/mappings/infer",
             "/mappings/suggest",
@@ -295,13 +296,13 @@ describe("Express Server", () => {
             "/mappings/{id}",
             "/narrower",
             "/openapi.json",
-            "/registries/",
+            "/registries",
             "/registries/suggest",
             "/search",
             "/status",
             "/suggest",
             "/validate",
-            "/voc/",
+            "/voc",
             "/voc/concepts",
             "/voc/search",
             "/voc/suggest",
@@ -313,9 +314,31 @@ describe("Express Server", () => {
             "/search",
             "/suggest",
           ])
-          // TODO: check against schema
           done()
         })
+    })
+
+    it("should be a valid OpenAPI Description", async () => {
+      const res = await chai.request.execute(app).get("/openapi.json")
+      const result = await new Validator().validate(res.body)
+      assert.ok(result.valid, JSON.stringify(result.errors, null, 2))
+    })
+
+    it("should define all path parameters", async () => {
+      const { paths } = (await chai.request.execute(app).get("/openapi.json")).body
+      for (const [path, item] of Object.entries(paths)) {
+        const pathParameters = (item.parameters || []).map(({ $ref }) => $ref.split("/").pop())
+        for (const [, name] of path.matchAll(/\{(\w+)\}/g)) {
+          assert.ok(pathParameters.includes(name), `missing path parameter ${name} in ${path}`)
+        }
+      }
+    })
+
+    it("should not have trailing slashes in paths", async () => {
+      const { paths } = (await chai.request.execute(app).get("/openapi.json")).body
+      for (const path of Object.keys(paths)) {
+        assert.ok(path === "/" || !path.endsWith("/"), `trailing slash in ${path}`)
+      }
     })
   })
 
