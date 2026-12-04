@@ -136,15 +136,36 @@ export class OpenAPI {
     }
 
     if (config.auth) {
+      let description = `JSON Web Token issued by [login-server](https://github.com/gbv/login-server), signed with ${config.auth.algorithm}.`
+      if (config.auth.server) {
+        description += ` Recommended instance: ${config.auth.server}`
+      }
       this.description.components.securitySchemes = {
         bearerJWT: {
-          // TODO: algorithm, key, server
           type: "http",
           scheme: "bearer",
           bearerFormat: "JWT",
+          description,
         },
       }
     }
+  }
+
+  /**
+   * Translates the `auth` flag of an operation into OpenAPI security requirements.
+   *
+   * @param {boolean|string} auth `true` if authentication is required, `"optional"` if it is optional
+   * @returns {Array<Object>|undefined} security requirements, or undefined if authentication is required but not configured
+   */
+  securityRequirements(auth) {
+    const hasAuth = Boolean(this.description.components.securitySchemes)
+    if (!auth || (auth === "optional" && !hasAuth)) {
+      return []
+    }
+    if (!hasAuth) {
+      return undefined
+    }
+    return auth === "optional" ? [{}, { bearerJWT: [] }] : [{ bearerJWT: [] }]
   }
 
   addPath(path, item, tag) {
@@ -154,11 +175,13 @@ export class OpenAPI {
     path = path.replace(/(.)\/$/, "$1")
 
     for (let [method, operation] of Object.entries(item)) {
+      const { auth, ...rest } = operation
       item[method] = {
         tags: [tag],
         operationId: toOperationId(method, path),
-        ...operation,
-        responses: operation.responses ?? defaultResponses(method),
+        ...rest,
+        responses: rest.responses ?? defaultResponses(method),
+        security: this.securityRequirements(auth),
         externalDocs: operation.deprecated
           ? { description: "deprecation notice", url: `${readmeUrl}/releases/tag/v2.0.0` }
           : { description: "documentation", url: `${readmeUrl}#${readmeAnchor(method, path)}` },

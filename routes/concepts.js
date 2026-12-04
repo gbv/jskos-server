@@ -25,7 +25,7 @@ export default config => {
         router.endpoint(
           "get",
           `${prefix}/narrower`,
-          { summary: "List narrower concepts of a concept", deprecated },
+          { summary: "List narrower concepts of a concept", deprecated, auth: concepts.read.auth },
           router.authenticate(concepts.read.auth),
           supportDownloadFormats([]),
           wrapAsync(async req => service.getNarrower(req.query)),
@@ -37,7 +37,7 @@ export default config => {
         router.endpoint(
           "get",
           `${prefix}/ancestors`,
-          { summary: "List ancestors of a concept", deprecated },
+          { summary: "List ancestors of a concept", deprecated, auth: concepts.read.auth },
           router.authenticate(concepts.read.auth),
           supportDownloadFormats([]),
           wrapAsync(async req => service.getAncestors(req.query)),

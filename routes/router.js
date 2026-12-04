@@ -194,13 +194,6 @@ export class Router {
     path = path.replace(":_id","{id}")
     if (typeof operation === "string") {
       operation = { summary: operation }
-    } else {
-      if (operation.auth) {
-        operation.security = [{bearerJWT:[]}]
-      }
-      //: operation
-      // TODO: remove auth
-      delete operation.auth
     }
     ;(this.spec[path] ??= {})[method] = operation
   }

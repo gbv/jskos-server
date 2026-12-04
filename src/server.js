@@ -87,9 +87,9 @@ export async function createServer(config, db) {
   // JSON Schema for /status
   app.use("/status.schema.json", express.static(__dirname + "/status.schema.json"))
 
-  const getEndpoint = (path, summary, ...callback) => {
+  const getEndpoint = (path, operation, ...callback) => {
     app.use(path, ...callback)
-    openapi.getEndpoint(path, { summary })
+    openapi.getEndpoint(path, operation)
   }
 
   const enableRoutes = (basePath, router, tag) => {
@@ -100,7 +100,7 @@ export async function createServer(config, db) {
 
   getEndpoint(
     "/status",
-    "Get service status",
+    { summary: "Get service status" },
     (req, res) => {
       const status = serverStatus(config, db.connection.readyState === 1)
       status.openapi = openapi.description
@@ -109,7 +109,7 @@ export async function createServer(config, db) {
 
   getEndpoint(
     "/openapi.json",
-    "Get OpenAPI Description",
+    { summary: "Get OpenAPI Description" },
     (req, res) => res.json(openapi.description))
 
   // IP check middleware
@@ -119,7 +119,7 @@ export async function createServer(config, db) {
   const authenticator = new Authenticator(config)
   getEndpoint(
     "/checkAuth",
-    "Check authorization and access rights",
+    { summary: "Check authorization and access rights", auth: "optional" },
     authenticator.checkAuth(),
     (req, res) => {
       const info = { user: getUser(req) }
