@@ -34,7 +34,7 @@ export class Router {
   read(path, config, service, formats = []) {
     if (config) {
       const name = service.modelName[1]
-      this.about("get", path, { summary: `Lists details of ${name}`, auth: config.auth })
+      this.about("get", path, { summary: `List ${name}`, auth: config.auth })
       this.router.get(
         path,
         this.authenticate(config.auth),
@@ -52,7 +52,7 @@ export class Router {
     if (config) {
       const name = service.modelName[0]
       const path = "/:_id"
-      this.about("get", path, { summary: `Returns ${name}`, auth: config.auth })
+      this.about("get", path, { summary: `Get ${name}`, auth: config.auth })
       this.router.get(
         path,
         this.authenticate(config.auth),
@@ -68,7 +68,7 @@ export class Router {
   suggest(path, config, service, deprecated) {
     if (config) {
       this.about("get", path, {
-        summary: `Return search suggestions for ${service.modelName[1]}`,
+        summary: `Suggest ${service.modelName[1]}`,
         deprecated,
         auth: config.auth,
       })
@@ -86,7 +86,7 @@ export class Router {
   search(path, config, service, deprecated) {
     if (config) {
       this.about("get", path, {
-        summary: `Search for ${service.modelName[1]}`,
+        summary: `Search ${service.modelName[1]}`,
         deprecated,
         auth: config.auth,
       })
@@ -105,7 +105,7 @@ export class Router {
   create(path, config, service) {
     if (config) {
       this.about("post", path, {
-        summary: `Save ${service.modelName[1]} in the database`,
+        summary: `Create ${service.modelName[1]}`,
         auth: config.auth,
       })
       this.router.post(
@@ -128,7 +128,7 @@ export class Router {
   update(path, config, service) {
     if (config) {
       this.about("put", path, {
-        summary: `Update ${service.modelName[0]} in the database`,
+        summary: `Replace ${service.modelName[0]}`,
         auth: config.auth,
       })
       this.router.put(
@@ -145,7 +145,7 @@ export class Router {
       )
       if (service.patch) { // TODO: implement for all services
         this.about("patch", path, {
-          summary: `Adjust ${service.modelName[0]} in the database`,
+          summary: `Update ${service.modelName[0]}`,
           auth: config.auth,
         })
         this.router.patch(
@@ -166,7 +166,7 @@ export class Router {
   delete(path, config, service) {
     if (config) {
       this.about("delete", path, {
-        summary: `Deletes ${service.modelName[0]} from the database`,
+        summary: `Delete ${service.modelName[0]}`,
         auth: config.auth,
       })
       this.router.delete(

@@ -21,7 +21,7 @@ export default config => {
     router.endpoint(
       "get",
       "/top",
-      "Returns top concepts of a concept scheme",
+      "List top concepts of a concept scheme",
       router.authenticate(concepts.read.auth),
       supportDownloadFormats([]),
       wrapAsync(async (req) => {
@@ -35,7 +35,7 @@ export default config => {
     router.endpoint(
       "get",
       "/concepts",
-      "Returns all concepts of a concept scheme",
+      "List concepts of a concept scheme",
       router.authenticate(concepts.read.auth),
       supportDownloadFormats(["json", "ndjson"]),
       wrapAsync(async (req) => {
@@ -56,7 +56,7 @@ export default config => {
       router.endpoint(
         "delete",
         "/concepts",
-        "Deletes all concepts of a certain concept scheme",
+        "Delete all concepts of a concept scheme",
         router.authenticate(concepts.delete.auth),
         router.bodyParser,
         wrapAsync(async (req) => {

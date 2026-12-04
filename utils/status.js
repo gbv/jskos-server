@@ -2,6 +2,17 @@ import info from "../package.json" with { type: "json" }
 
 const readmeUrl = "https://github.com/gbv/jskos-server"
 
+const tagDescriptions = {
+  Service: "Status, API description and access rights of the service",
+  "Concept Schemes": "Knowledge organization systems such as classifications, thesauri and authority files, with their concepts",
+  Concepts: "Entries of concept schemes, such as classes or subject headings, and their hierarchy",
+  Mappings: "Links between concepts of two concept schemes",
+  Concordances: "Sets of mappings between two concept schemes",
+  Annotations: "Reviews, comments and similar documents linked to resources",
+  Registries: "Collections of concept schemes, mappings, concordances and other registries",
+  General: "Look up objects of any type by URI and validate JSKOS data",
+}
+
 const parameters = {
   id: {
     name: "id",
@@ -72,6 +83,33 @@ export function parameterRefs(...names) {
   })
 }
 
+/**
+ * Derives a unique operationId from HTTP method and path, e.g. `getMappingsById`.
+ *
+ * @param {string} method HTTP method in lowercase
+ * @param {string} path OpenAPI path
+ * @returns {string} operationId
+ */
+function toOperationId(method, path) {
+  const capitalize = word => word[0].toUpperCase() + word.slice(1)
+  const words = path.split(/[^A-Za-z0-9{}]+/).filter(Boolean).map(word =>
+    word.startsWith("{") ? `By${capitalize(word.slice(1, -1))}` : capitalize(word),
+  )
+  return method + words.join("")
+}
+
+/**
+ * Returns the README anchor of an endpoint, following GitHub's heading anchors.
+ *
+ * @param {string} method HTTP method in lowercase
+ * @param {string} path OpenAPI path
+ * @returns {string} anchor without leading `#`
+ */
+function readmeAnchor(method, path) {
+  const readmePath = path.replace("{id}", ":_id").toLowerCase().replaceAll(/[^a-z0-9_-]/g, "")
+  return `${method}-${readmePath}`
+}
+
 export class OpenAPI {
   constructor(config) {
     this.baseUrl = config.baseUrl
@@ -80,12 +118,15 @@ export class OpenAPI {
       info: {
         title: "JSKOS API",
         version: info.apiVersion,
+        description: `API of [jskos-server](${readmeUrl}) to access and manage knowledge organization systems in [JSKOS format](https://gbv.github.io/jskos/).`,
+        license: { name: "MIT", identifier: "MIT" },
       },
       servers: [{
         name: config.title,
         url: config.baseUrl.replace(/\/$/, ""),
         "x-version": info.version,
       }],
+      tags: [],
       paths: {},
       components: { parameters, schemas, responses },
       externalDocs: {
@@ -106,29 +147,40 @@ export class OpenAPI {
     }
   }
 
-  addPath(path, item) {
+  addPath(path, item, tag) {
+    if (!(tag in tagDescriptions)) {
+      throw new Error(`Unknown OpenAPI tag: ${tag}`)
+    }
     path = path.replace(/(.)\/$/, "$1")
-    this.description.paths[path] = item
-    for (let method in item) {
-      item[method].responses ??= defaultResponses(method)
-      const readmePath = path.replaceAll("{",":_").replaceAll(/[^a-z_]/g,"")
-      item[method].externalDocs = {
-        description: "documentation",
-        url: `${readmeUrl}#${method}-${readmePath}`,
+
+    for (let [method, operation] of Object.entries(item)) {
+      item[method] = {
+        tags: [tag],
+        operationId: toOperationId(method, path),
+        ...operation,
+        responses: operation.responses ?? defaultResponses(method),
+        externalDocs: operation.deprecated
+          ? { description: "deprecation notice", url: `${readmeUrl}/releases/tag/v2.0.0` }
+          : { description: "documentation", url: `${readmeUrl}#${readmeAnchor(method, path)}` },
       }
     }
     if (path.includes("{id}")) {
       item.parameters = parameterRefs("id")
     }
+
+    this.description.paths[path] = item
+    if (!this.description.tags.some(({ name }) => name === tag)) {
+      this.description.tags.push({ name: tag, description: tagDescriptions[tag] })
+    }
   }
 
   getEndpoint(path, operation) {
-    this.addPath(path, { get: operation })
+    this.addPath(path, { get: operation }, "Service")
   }
 
-  enableRoutes(basePath, paths) {
+  enableRoutes(basePath, paths, tag) {
     for (let [path,item] of Object.entries(paths)) {
-      this.addPath(basePath + path, item)
+      this.addPath(basePath + path, item, tag)
     }
   }
 }

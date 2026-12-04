@@ -13,7 +13,7 @@ export default config => {
   router.endpoint(
     "get",
     "/suggest",
-    "Suggests notations used in mappings",
+    "Suggest notations used in mappings",
     router.authenticate(concepts?.read?.auth),
     wrapAsync(async (req) => {
       return await service.getNotationSuggestions(req.query)
@@ -25,7 +25,7 @@ export default config => {
   router.endpoint(
     "get",
     "/voc",
-    "Returns all concept schemes used in mappings",
+    "List concept schemes used in mappings",
     router.authenticate(schemes?.read?.auth),
     wrapAsync(async (req) => {
       return await service.getMappingSchemes(req.query)
@@ -39,7 +39,7 @@ export default config => {
     router.endpoint(
       "get",
       "/infer",
-      "Returns mappings based on stored mappings and mappings derived by inference",
+      "List mappings including inferred ones",
       router.authenticate(mappings.read.auth),
       wrapAsync(async req => service.inferMappings(req.query)),
       router.paginationHeaders,
