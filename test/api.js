@@ -340,6 +340,15 @@ describe("Express Server", () => {
         assert.ok(path === "/" || !path.endsWith("/"), `trailing slash in ${path}`)
       }
     })
+
+    it("should define responses of all operations", async () => {
+      const { paths } = (await chai.request.execute(app).get("/openapi.json")).body
+      for (const [path, item] of Object.entries(paths)) {
+        for (const [method, operation] of Object.entries(item).filter(([method]) => method !== "parameters")) {
+          assert.ok(operation.responses, `missing responses in ${method.toUpperCase()} ${path}`)
+        }
+      }
+    })
   })
 
   describe("GET /concordances", () => {

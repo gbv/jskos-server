@@ -12,6 +12,51 @@ const parameters = {
   },
 }
 
+const schemas = {
+  Error: {
+    type: "object",
+    required: ["error", "status", "message"],
+    properties: {
+      error: { type: "string", description: "Name of the error, e.g. `EntityNotFoundError`" },
+      status: { type: "integer", description: "HTTP status code" },
+      message: { type: "string", description: "Human-readable error message" },
+      position: { description: "Position of the error in the request body, if known" },
+    },
+  },
+}
+
+const responses = {
+  Error: {
+    description: `Error (see [errors](${readmeUrl}#errors))`,
+    content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
+  },
+}
+
+const successResponses = {
+  get: { 200: { description: "Success" } },
+  post: { 200: { description: "Success" }, 201: { description: "Created" } },
+  put: { 200: { description: "Success" } },
+  patch: { 200: { description: "Success" } },
+  delete: { 204: { description: "Deleted" } },
+}
+
+/**
+ * Returns default responses of an operation, based on its HTTP method.
+ *
+ * @param {string} method HTTP method in lowercase
+ * @returns {Object} OpenAPI Responses Object
+ * @throws {Error} if the HTTP method is not supported
+ */
+function defaultResponses(method) {
+  if (!(method in successResponses)) {
+    throw new Error(`No default OpenAPI responses for method: ${method}`)
+  }
+  return {
+    ...structuredClone(successResponses[method]),
+    default: { $ref: "#/components/responses/Error" },
+  }
+}
+
 /**
  * Returns references to shared parameters of the OpenAPI Description.
  *
@@ -42,7 +87,7 @@ export class OpenAPI {
         "x-version": info.version,
       }],
       paths: {},
-      components: { parameters },
+      components: { parameters, schemas, responses },
       externalDocs: {
         description: "full documentation",
         url: `${readmeUrl}#readme`,
@@ -65,6 +110,7 @@ export class OpenAPI {
     path = path.replace(/(.)\/$/, "$1")
     this.description.paths[path] = item
     for (let method in item) {
+      item[method].responses ??= defaultResponses(method)
       const readmePath = path.replaceAll("{",":_").replaceAll(/[^a-z_]/g,"")
       item[method].externalDocs = {
         description: "documentation",
