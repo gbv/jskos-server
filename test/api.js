@@ -13,6 +13,7 @@ import config from "../config/index.js"
 import jwt from "jsonwebtoken"
 
 import { validateStatus } from "../config/setup.js"
+import { commonFields } from "../services/abstract.js"
 import { Validator } from "@seriousme/openapi-schema-validator"
 
 const user = {
@@ -348,6 +349,17 @@ describe("Express Server", () => {
           assert.ok(operation.responses, `missing responses in ${method.toUpperCase()} ${path}`)
         }
       }
+    })
+
+    it("should document all query parameters of GET /voc without duplicates", async () => {
+      const { paths, components } = (await chai.request.execute(app).get("/openapi.json")).body
+      const names = paths["/voc"].get.parameters
+        .map(parameter => parameter.$ref ? components.parameters[parameter.$ref.split("/").pop()] : parameter)
+        .map(({ name }) => name)
+      for (const name of ["uri", "languages", "sort", "order", ...Object.keys(commonFields)]) {
+        assert.ok(names.includes(name), `missing parameter ${name}`)
+      }
+      assert.equal(new Set(names).size, names.length)
     })
   })
 

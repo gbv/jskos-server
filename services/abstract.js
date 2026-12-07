@@ -16,6 +16,44 @@ export const getPath = (obj, path) => {
 }
 
 
+/**
+ * Maps query parameters to the JSKOS fields they filter by, multiple values separated by `|`.
+ */
+export const commonFields = {
+  // JSKOS Resource fields:
+  type: "type",
+  // TODO: created, issued, modified, creator...
+  source: "source.uri",
+  publisher: "publisher.uri",
+  partOf: "partOf.uri",
+  // JSKOS Item fields:
+  url: "url",
+  notation: "notation",
+  // TODO: labels, notes, examples
+  startDate: "startDate",
+  endDate: "endDate",
+  // TODO: relatedDates
+  startPlace: "startPlace.uri",
+  endPlace: "endPlace.uri",
+  place: "place.uri",
+  replacedBy: "replacedBy.uri",
+  basedOn: "basedOn.uri",
+  subject: "subject.uri",
+  subjectOf: "subjectOf.uri",
+  depiction: "depiction",
+  // TODO: media
+  tool: "tool.uri",
+  issue: "issue.uri",
+  issueTracke: "issueTracker.uri",
+  guidelines: "guidelines.uri",
+  version: "version",
+  versionOf: "versionOf.uri",
+  // JSKOS Concept Scheme fields:
+  namespace: "namespace",
+  // Other fields
+  license: "license.uri",
+}
+
 export class AbstractService {
   constructor(config) {
     // logging methods
@@ -209,45 +247,10 @@ export class AbstractService {
   _commonFieldsQuery(query) {
     const criteria = []
 
-    const fields = {
-      // JSKOS Resource fields:
-      type: "type",
-      // TODO: created, issued, modified, creator...
-      source: "source.uri",
-      publisher: "publisher.uri",
-      partOf: "partOf.uri",
-      // JSKOS Item fields:
-      url: "url",
-      notation: "notation",
-      // TODO: labels, notes, examples
-      startDate: "startDate",
-      endDate: "endDate",
-      // TODO: relatedDates
-      startPlace: "startPlace.uri",
-      endPlace: "endPlace.uri",
-      place: "place.uri",
-      replacedBy: "replacedBy.uri",
-      basedOn: "basedOn.uri",
-      subject: "subject.uri",
-      subjectOf: "subjectOf.uri",
-      depiction: "depiction",
-      // TODO: media
-      tool: "tool.uri",
-      issue: "issue.uri",
-      issueTracke: "issueTracker.uri",
-      guidelines: "guidelines.uri",
-      version: "version",
-      versionOf: "versionOf.uri",
-      // JSKOS Concept Scheme fields:
-      namespace: "namespace",
-      // Other fields
-      license: "license.uri",
-    }
-
-    for (let key in fields) {
+    for (let key in commonFields) {
       if (query[key]) {
         const values = query[key].split("|").filter(s => s)
-        const index = fields[key]
+        const index = commonFields[key]
         if (values.length) {
           criteria.push({[index]: { $in: values }})
         }
