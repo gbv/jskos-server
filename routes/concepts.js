@@ -1,5 +1,6 @@
 import { wrapAsync, supportDownloadFormats, returnJSON } from "./utils.js"
 import { Router } from "./router.js"
+import { parameterRefs } from "../utils/status.js"
 
 export default config => {
   const router = new Router(config)
@@ -25,7 +26,12 @@ export default config => {
         router.endpoint(
           "get",
           `${prefix}/narrower`,
-          { summary: "List narrower concepts of a concept", deprecated, auth: concepts.read.auth },
+          {
+            summary: "List narrower concepts of a concept",
+            deprecated,
+            auth: concepts.read.auth,
+            parameters: parameterRefs("limit", "offset", "properties"),
+          },
           router.authenticate(concepts.read.auth),
           supportDownloadFormats([]),
           wrapAsync(async req => service.getNarrower(req.query)),
@@ -37,7 +43,12 @@ export default config => {
         router.endpoint(
           "get",
           `${prefix}/ancestors`,
-          { summary: "List ancestors of a concept", deprecated, auth: concepts.read.auth },
+          {
+            summary: "List ancestors of a concept",
+            deprecated,
+            auth: concepts.read.auth,
+            parameters: parameterRefs("limit", "offset", "properties"),
+          },
           router.authenticate(concepts.read.auth),
           supportDownloadFormats([]),
           wrapAsync(async req => service.getAncestors(req.query)),

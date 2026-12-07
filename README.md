@@ -952,7 +952,7 @@ Note that certain properties from the actual configuration will not be shown in 
 ### GET /openapi.json
 
 Returns API specification as [OpenAPI Description](https://spec.openapis.org/oas/latest#openapi-description-structure).
-This does not include [Change Stream Endpoints](change-stream-endpoints) an no parameters or response format.
+This does not include [Change Stream Endpoints](change-stream-endpoints).
 
 ### GET /checkAuth
 

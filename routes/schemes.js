@@ -1,6 +1,7 @@
 import { wrapAsync, wrapDownload, supportDownloadFormats, returnJSON, handleDownload } from "./utils.js"
 import { MalformedRequestError } from "../errors/index.js"
 import { Router } from "./router.js"
+import { parameterRefs, downloadParameter } from "../utils/status.js"
 
 export default config => {
   const router = new Router(config)
@@ -21,7 +22,11 @@ export default config => {
     router.endpoint(
       "get",
       "/top",
-      { summary: "List top concepts of a concept scheme", auth: concepts.read.auth },
+      {
+        summary: "List top concepts of a concept scheme",
+        auth: concepts.read.auth,
+        parameters: parameterRefs("limit", "offset", "properties"),
+      },
       router.authenticate(concepts.read.auth),
       supportDownloadFormats([]),
       wrapAsync(async (req) => {
@@ -35,7 +40,14 @@ export default config => {
     router.endpoint(
       "get",
       "/concepts",
-      { summary: "List concepts of a concept scheme", auth: concepts.read.auth },
+      {
+        summary: "List concepts of a concept scheme",
+        auth: concepts.read.auth,
+        parameters: [
+          ...parameterRefs("limit", "offset", "properties"),
+          downloadParameter(["json", "ndjson"]),
+        ],
+      },
       router.authenticate(concepts.read.auth),
       supportDownloadFormats(["json", "ndjson"]),
       wrapAsync(async (req) => {

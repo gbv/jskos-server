@@ -1,6 +1,7 @@
 import express from "express"
 import { wrapAsync, returnJSON } from "./utils.js"
 import { Router } from "./router.js"
+import { parameterRefs } from "../utils/status.js"
 
 export default config => {
   const router = new Router(config)
@@ -13,7 +14,11 @@ export default config => {
   router.endpoint(
     "get",
     "/suggest",
-    { summary: "Suggest notations used in mappings", auth: concepts?.read?.auth },
+    {
+      summary: "Suggest notations used in mappings",
+      auth: concepts?.read?.auth,
+      parameters: parameterRefs("limit", "offset"),
+    },
     router.authenticate(concepts?.read?.auth),
     wrapAsync(async (req) => {
       return await service.getNotationSuggestions(req.query)
@@ -25,7 +30,11 @@ export default config => {
   router.endpoint(
     "get",
     "/voc",
-    { summary: "List concept schemes used in mappings", auth: schemes?.read?.auth },
+    {
+      summary: "List concept schemes used in mappings",
+      auth: schemes?.read?.auth,
+      parameters: parameterRefs("limit", "offset", "properties"),
+    },
     router.authenticate(schemes?.read?.auth),
     wrapAsync(async (req) => {
       return await service.getMappingSchemes(req.query)
@@ -39,7 +48,11 @@ export default config => {
     router.endpoint(
       "get",
       "/infer",
-      { summary: "List mappings including inferred ones", auth: mappings.read.auth },
+      {
+        summary: "List mappings including inferred ones",
+        auth: mappings.read.auth,
+        parameters: parameterRefs("limit", "offset", "properties"),
+      },
       router.authenticate(mappings.read.auth),
       wrapAsync(async req => service.inferMappings(req.query)),
       router.paginationHeaders,

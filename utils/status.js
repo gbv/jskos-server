@@ -21,6 +21,25 @@ const parameters = {
     description: "Identifier of the item",
     schema: { type: "string" },
   },
+  limit: {
+    name: "limit",
+    in: "query",
+    description: "Maximum number of results",
+    schema: { type: "integer", minimum: 0, default: 100 },
+  },
+  offset: {
+    name: "offset",
+    in: "query",
+    description: "Number of results to skip",
+    schema: { type: "integer", minimum: 0, default: 0 },
+  },
+  properties: {
+    name: "properties",
+    in: "query",
+    description: `Comma-separated list of properties to add, or to remove when prefixed with \`-\` (see [requests](${readmeUrl}#requests))`,
+    schema: { type: "string" },
+    example: "*,-narrower",
+  },
 }
 
 const schemas = {
@@ -81,6 +100,33 @@ export function parameterRefs(...names) {
     }
     return { $ref: `#/components/parameters/${name}` }
   })
+}
+
+/**
+ * Returns an OpenAPI Parameter Object of a query parameter.
+ *
+ * @param {string} name name of the parameter
+ * @param {string} description description of the parameter
+ * @param {Object} [options] additional fields of the Parameter Object, e.g. `required` or `example`
+ * @param {Object} [options.schema] schema of the parameter, a string by default
+ * @returns {Object} OpenAPI Parameter Object
+ */
+export function queryParameter(name, description, { schema = { type: "string" }, ...options } = {}) {
+  return { name, in: "query", description, schema, ...options }
+}
+
+/**
+ * Returns the OpenAPI Parameter Object of the `download` query parameter.
+ *
+ * @param {Array<string>} formats supported download formats
+ * @returns {Object} OpenAPI Parameter Object
+ */
+export function downloadParameter(formats) {
+  return queryParameter(
+    "download",
+    "Return the whole result as download in this format, ignoring `limit` and `offset`",
+    { schema: { type: "string", enum: formats } },
+  )
 }
 
 /**

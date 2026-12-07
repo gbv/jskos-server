@@ -6,6 +6,7 @@ import { wrapAsync, supportDownloadFormats, returnJSON, returnJSONCreated, handl
 import { Authenticator } from "../utils/auth.js"
 
 import { createServices } from "../services/index.js"
+import { parameterRefs, downloadParameter } from "../utils/status.js"
 
 export class Router {
 
@@ -34,7 +35,14 @@ export class Router {
   read(path, config, service, formats = []) {
     if (config) {
       const name = service.modelName[1]
-      this.about("get", path, { summary: `List ${name}`, auth: config.auth })
+      this.about("get", path, {
+        summary: `List ${name}`,
+        auth: config.auth,
+        parameters: [
+          ...parameterRefs("limit", "offset", "properties"),
+          ...(formats.length ? [downloadParameter(formats)] : []),
+        ],
+      })
       this.router.get(
         path,
         this.authenticate(config.auth),
@@ -52,7 +60,7 @@ export class Router {
     if (config) {
       const name = service.modelName[0]
       const path = "/:_id"
-      this.about("get", path, { summary: `Get ${name}`, auth: config.auth })
+      this.about("get", path, { summary: `Get ${name}`, auth: config.auth, parameters: parameterRefs("properties") })
       this.router.get(
         path,
         this.authenticate(config.auth),
@@ -71,6 +79,7 @@ export class Router {
         summary: `Suggest ${service.modelName[1]}`,
         deprecated,
         auth: config.auth,
+        parameters: parameterRefs("limit", "offset"),
       })
       this.router.get(
         path,
@@ -89,6 +98,7 @@ export class Router {
         summary: `Search ${service.modelName[1]}`,
         deprecated,
         auth: config.auth,
+        parameters: parameterRefs("limit", "offset", "properties"),
       })
       this.router.get(
         path,
