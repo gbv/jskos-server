@@ -5,7 +5,6 @@ import jskos from "jskos-tools"
 import { validate } from "jskos-validate"
 import { cdk } from "cocoda-sdk"
 
-import { Mapping, Annotation } from "../src/models.js"
 import { SchemeService } from "./schemes.js"
 import { ConcordanceService } from "./concordances.js"
 import { ConceptService } from "./concepts.js"
@@ -43,15 +42,15 @@ function restrictQueryParameters(query, params) {
 
 export class MappingService extends AbstractService {
 
-  constructor(config) {
-    super(config)
+  constructor(config, database) {
+    super(config, database)
+    this.model = database.model("mapping")
+    this.modelName = ["a mapping", "mappings"]
     this.baseUri = config.baseUrl + "mappings/"
     this.config = config.mappings || {}
-    this.model = Mapping
-    this.modelName = ["a mapping", "mappings"]
-    this.schemeService = new SchemeService(config)
-    this.concordanceService = new ConcordanceService(config)
-    this.conceptService = new ConceptService(config)
+    this.schemeService = new SchemeService(config, database)
+    this.concordanceService = new ConcordanceService(config, database)
+    this.conceptService = new ConceptService(config, database)
     this.loadWhitelists()
   }
 
@@ -427,7 +426,7 @@ export class MappingService extends AbstractService {
           // Match mappings
           { $match: query },
         ]
-        pipeline.model = Annotation
+        pipeline.model = this.database.model("annotation")
       }
       return pipeline
     }

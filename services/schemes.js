@@ -2,17 +2,16 @@ import { validate } from "jskos-validate"
 
 import { addKeywords } from "../utils/searchHelper.js"
 import { MalformedBodyError, MalformedRequestError, InvalidBodyError } from "../errors/index.js"
-import { Scheme, Concept } from "../src/models.js"
 
 import { AbstractService, escapeRegExp } from "./abstract.js"
 
 export class SchemeService extends AbstractService {
 
-  constructor(config) {
-    super(config)
-    this.baseUrl = config.baseUrl
-    this.model = Scheme
+  constructor(config, database) {
+    super(config, database)
+    this.model = database.model("scheme")
     this.modelName = ["a concept scheme", "concept schemes"]
+    this.baseUrl = config.baseUrl
   }
 
   /**
@@ -77,7 +76,7 @@ export class SchemeService extends AbstractService {
     pipeline.push({ $limit: limit })
 
     const schemes = limit ? await this.model.aggregate(pipeline) : []
-    schemes.totalCount = await this._count(Scheme, [{ $match: mongoQuery }])
+    schemes.totalCount = await this._count(this.model, [{ $match: mongoQuery }])
 
     return schemes
   }
@@ -217,8 +216,9 @@ export class SchemeService extends AbstractService {
     )
     const result = []
     for (let scheme of schemes) {
-      const hasTopConcepts = !!(await Concept.findOne({ $or: [scheme.uri].concat(scheme.identifier || []).map(uri => ({ "topConceptOf.uri": uri })) }))
-      const hasConcepts = hasTopConcepts || !!(await Concept.findOne({ $or: [scheme.uri].concat(scheme.identifier || []).map(uri => ({ "inScheme.uri": uri })) }))
+      const model = this.database.model("concept")
+      const hasTopConcepts = !!(await model.findOne({ $or: [scheme.uri].concat(scheme.identifier || []).map(uri => ({ "topConceptOf.uri": uri })) }))
+      const hasConcepts = hasTopConcepts || !!(await model.findOne({ $or: [scheme.uri].concat(scheme.identifier || []).map(uri => ({ "inScheme.uri": uri })) }))
       const update = {
         $set: {
           concepts: hasConcepts ? [null] : [],

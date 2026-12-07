@@ -2,7 +2,6 @@ import { addMappingSchemes } from "./utils.js"
 import { uuid } from "./uuid.js"
 import jskos from "jskos-tools"
 
-import { Scheme, Concordance, Mapping, Annotation } from "../src/models.js"
 import { SchemeService } from "../services/schemes.js"
 import { ConcordanceService } from "../services/concordances.js"
 import { AnnotationService } from "../services/annotations.js"
@@ -20,6 +19,10 @@ export class Version {
     this.major = major
     this.minor = minor
     this.patch = patch
+
+    for (let type of ["scheme","concordance","mapping","annotation"]) {
+      this[`${type}Model`] = this.database.model(type)
+    }
   }
 
   gt(version) {
@@ -52,14 +55,14 @@ export class Version {
 
 export class Upgrader {
 
-  constructor(config) {
+  constructor(config, database) {
     this.baseUrl = config.baseUrl
-    this.schemeService = new SchemeService(config)
-    this.concordanceService = new ConcordanceService(config)
-    this.annotationService = new AnnotationService(config)
-    this.mappingService = new MappingService(config)
-    this.conceptService = new ConceptService(config)
-    this.registryService = new RegistryService(config)
+    this.schemeService = new SchemeService(config, database)
+    this.concordanceService = new ConcordanceService(config, database)
+    this.annotationService = new AnnotationService(config, database)
+    this.mappingService = new MappingService(config, database)
+    this.conceptService = new ConceptService(config, database)
+    this.registryService = new RegistryService(config, database)
   }
 
   // Returns an array of version strings for which upgrades are necessary.
@@ -93,10 +96,10 @@ export class Upgrader {
   async "1.2.0"() {
     // 1. Additional fields for schemes (full-text search)
     console.log("Creating additional fields for schemes...")
-    const schemes = await Scheme.find().lean()
+    const schemes = await this.schemeModel.find().lean()
     for (let scheme of schemes) {
       addKeywords(scheme)
-      await Scheme.findByIdAndUpdate(scheme._id, scheme)
+      await this.schemeModel.findByIdAndUpdate(scheme._id, scheme)
     }
     console.log("... done.")
     // 2. Create indexes for concordances
@@ -111,32 +114,32 @@ export class Upgrader {
   async "1.2.2"() {
     // Update text search fields for schemes (full-text search)
     console.log("Updating text search fields for schemes...")
-    const schemes = await Scheme.find().lean()
+    const schemes = await this.schemeModel.find().lean()
     for (let scheme of schemes) {
       addKeywords(scheme)
       // Also add modified if it doesn't exist
       scheme.modified = scheme.modified || scheme.created
-      await Scheme.findByIdAndUpdate(scheme._id, scheme)
+      await this.schemeModel.findByIdAndUpdate(scheme._id, scheme)
     }
     console.log("... done.")
   }
   async "1.2.3"() {
     // Update text search fields for schemes (full-text search)
     console.log("Updating text search fields for schemes...")
-    const schemes = await Scheme.find().lean()
+    const schemes = await this.schemeModel.find().lean()
     for (let scheme of schemes) {
       addKeywords(scheme)
-      await Scheme.findByIdAndUpdate(scheme._id, scheme)
+      await this.schemeModel.findByIdAndUpdate(scheme._id, scheme)
     }
     console.log("... done.")
   }
   async "1.2.7"() {
     // 1. Update publisher keywords field for schemes
     console.log("Updating publisher keywords fields for schemes...")
-    const schemes = await Scheme.find().lean()
+    const schemes = await this.schemeModel.find().lean()
     for (let scheme of schemes) {
       addKeywords(scheme)
-      await Scheme.findByIdAndUpdate(scheme._id, scheme)
+      await this.schemeModel.findByIdAndUpdate(scheme._id, scheme)
     }
     console.log("... done.")
     // 2. Create indexes for schemes
@@ -159,7 +162,7 @@ export class Upgrader {
     let adjusted = 0
     let failed = 0
     let skipped = 0
-    const concordances = await Concordance.find().lean()
+    const concordances = await this.concordanceModel.find().lean()
     for (const concordance of concordances) {
       const previous_id = concordance._id
       if (!previous_id.startsWith("http")) {
@@ -190,8 +193,8 @@ export class Upgrader {
       }
       // Save concordance
       try {
-        await Concordance.insertMany([concordance])
-        await Concordance.deleteOne({ _id: previous_id })
+        await this.concordanceModel.insertMany([concordance])
+        await this.concordanceModel.deleteOne({ _id: previous_id })
         adjusted += 1
       } catch (error) {
         console.error(error)
@@ -215,10 +218,10 @@ export class Upgrader {
     console.log("- Annotations will be updated to use an object for property `target` and to include mapping state if possible...")
 
     let updatedCount = 0
-    const annotations = await Annotation.find({ "target.state.id": { $exists: false } }).exec()
+    const annotations = await this.annotationModel.find({ "target.state.id": { $exists: false } }).exec()
     for (const annotation of annotations) {
       const target = annotation.target?.id || annotation.target
-      const mapping = await Mapping.findOne({ uri: target })
+      const mapping = await this.mappingModel.findOne({ uri: target })
       const contentId = mapping && (mapping.identifier || []).find(id => id.startsWith("urn:jskos:mapping:content:"))
       const update = contentId ? {
         target: {
@@ -230,7 +233,7 @@ export class Upgrader {
       } : {
         target: { id: target },
       }
-      await Annotation.updateOne({ _id: annotation._id }, update)
+      await this.annotationModel.updateOne({ _id: annotation._id }, update)
       updatedCount += 1
     }
     console.log(`... done (${updatedCount} annotations updated).`)
@@ -250,13 +253,13 @@ export class Upgrader {
   }
   async "2.0.3"() {
     console.log("Adding missing `fromScheme`/`toScheme` fields to mappings...")
-    const mappings = await Mapping.aggregate([
+    const mappings = await this.mappingModel.aggregate([
       {
         $match: { $or: [{ "fromScheme.uri": { $exists: false } }, { "toScheme.uri": { $exists: false } }] },
       },
       {
         $lookup: {
-          from: Concordance.collection.name,
+          from: this.concordanceModel.collection.name,
           localField: "partOf.0.uri",
           foreignField: "uri",
           as: "CONCORDANCE",
@@ -272,7 +275,7 @@ export class Upgrader {
       delete mapping.CONCORDANCE
       addMappingSchemes(mapping, { concordance })
       if (!hasFromScheme && mapping.fromScheme || !hasToScheme && mapping.toScheme) {
-        await Mapping.replaceOne({ _id }, mapping)
+        await this.mappingModel.replaceOne({ _id }, mapping)
         adjustedCount += 1
       }
     }
@@ -288,7 +291,7 @@ export class Upgrader {
     console.log("Rewriting concordance URIs for mappings...")
 
     // Find all concordances with "identifier" set
-    const concordances = await Concordance.find({
+    const concordances = await this.concordanceModel.find({
       "identifier.0": { $exists: true },
     })
     console.log(`- Found ${concordances.length} concordances where updates might be necessary.`)
@@ -296,7 +299,7 @@ export class Upgrader {
     let updatedConcordaces = 0, updatedMappings = 0
     for (const concordance of concordances) {
       // Update concordance URIs
-      const result = await Mapping.updateMany({
+      const result = await this.mappingModel.updateMany({
         "partOf.0.uri": {
           $in: concordance.identifier,
         },
@@ -322,14 +325,14 @@ export class Upgrader {
   async "2.5.0"() {
     console.log("Adding mapping sameness identifier to all existing mappings...")
     let updatedCount = 0
-    const cursor = Mapping.find().lean().cursor()
+    const cursor = this.mappingModel.find().lean().cursor()
     for await (const mapping of cursor) {
       // Skip if sameness identifier already present
       if ((mapping.identifier || []).some(id => id && id.startsWith("mapping:"))) {
         continue
       }
       const updated = await jskos.addMappingIdentifiers(mapping)
-      await Mapping.updateOne({ _id: mapping._id }, { $set: { identifier: updated.identifier } })
+      await this.mappingModel.updateOne({ _id: mapping._id }, { $set: { identifier: updated.identifier } })
       updatedCount += 1
     }
     console.log(`... done (${updatedCount} mappings updated).`)

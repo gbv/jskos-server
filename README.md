@@ -85,7 +85,7 @@ JSKOS Server implements the JSKOS API web service and storage for [JSKOS] data s
   - [Update an instances deployed with PM2](#update-an-instances-deployed-with-pm2)
   - [Daily Import](#daily-import)
   - [Running Behind a Reverse Proxy](#running-behind-a-reverse-proxy)
-- [Data flow](#data-flow)
+- [Architecture](#architecture)
 - [Related works](#related-works)
 - [Maintainers](#maintainers)
 - [Contribute](#contribute)
@@ -2712,22 +2712,14 @@ The following would be an example for 2./3./4. with an Apache reverse proxy:
 
 <!-- TODO: Add example for nginx. -->
 
-## Data flow
+## Architecture
 
-JSKOS data is internally stored in a MongoDB database. The data can be read and written via [JSKOS API](#API) and imported via local command line import script. In additional there are helper scripts not shown in the diagram.
+JSKOS data is internally stored in a MongoDB database. The data can be read and written externally via [JSKOS API](#API) and internally via scripts. The following levels of abstractions exist:
 
 ```mermaid
-graph TD
-    jskos(JSKOS<br>schemes, concepts, mappings, concordances, annotations)
-    mongodb(MongoDB)
-    server <--> mongodb
-    scripts --> mongodb
-    server <-- JSKOS API --> jskos
-    jskos --CLI --> scripts
-    subgraph jskos-server [ ]
-        server[**server**]
-        scripts[**import**]
-    end
+graph LR
+    server --> router --> services --> database
+    scripts --> services
 ```
 
 ## Related works

@@ -2,8 +2,6 @@
 
 import yesno from "yesno"
 import config from "../config/index.js"
-import { Database } from "../src/database.js"
-const db = new Database(config)
 
 import { createServices } from "../services/index.js"
 const services = createServices(config)
@@ -31,7 +29,7 @@ const scripts = {
       defaultValue: false,
     }))) {
       console.log("Aborting...")
-      await db.disconnect()
+      await services.database.disconnect()
       return
     }
 
@@ -79,7 +77,7 @@ if (!scripts[scriptName]) {
 }
 
 (async function () {
-  await db.connect(false)
+  await services.database.connect(false)
   await scripts[scriptName]()
-  await db.disconnect()
+  await services.database.disconnect()
 })()

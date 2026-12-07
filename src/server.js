@@ -12,8 +12,33 @@ import { getUser } from "../utils/users.js"
 import * as errors from "../errors/index.js"
 import expressWs from "express-ws"
 import { setupChangesApi } from "../utils/changes.js"
+import { createServices } from "../services/index.js"
 
-export async function createServer(config, db) {
+export async function createServer(config) {
+  const services = createServices(config)
+  const { database } = services
+
+  // Connect immediately on startup and check database. TODO: move into class Database?
+  database.connect(true).then(async () => {
+    // TODO: use or merge with serverStatus
+    // TODO: `indexExists` causes a deprecation warning. Find a different solution.
+    if (config.schemes && !(await database.connection.collection("terminologies").indexExists("text"))) {
+      config.warn("Text index on terminologies collection missing. /voc/search and /voc/suggest won't work. Run `npm run import -- --indexes` or `npm run import -- -i schemes` to created indexes.")
+    }
+    if (config.concepts && !(await database.connection.collection("concepts").indexExists("text"))) {
+      config.warn("Text index on concepts collection missing. /concepts/search and /concepts/suggest won't work. Run `npm run import -- --indexes` or `npm run import -- -i concepts` to created indexes.")
+    }
+    if (config.annotations?.mismatchTagVocabulary?.uri) {
+      const concepts = await database.model("concept").find({ "inScheme.uri": config.annotations.mismatchTagVocabulary.uri })
+      if (concepts.length === 0) {
+        config.warn("annotations.mismatchTagVocabulary is configured, but no data for that vocabulary could be found in the database. Import the vocabulary data into this instance for the setting to work.")
+      }
+    }
+  }).catch(error => {
+    config.warn("Error connecting to database, reconnect in a few seconds...")
+    config.error(error)
+  })
+
   const app = express()
   const openapi = new OpenAPI(config)
 
@@ -102,7 +127,7 @@ export async function createServer(config, db) {
     "/status",
     "Returns status of the service",
     (req, res) => {
-      const status = serverStatus(config, db.connection.readyState === 1)
+      const status = serverStatus(config, services.connected())
       status.openapi = openapi.description
       return res.json(status)
     })
@@ -131,7 +156,7 @@ export async function createServer(config, db) {
 
   // Database check middleware
   app.use((req, res, next) => {
-    if (db.connection.readyState === 1) {
+    if (services.connected()) {
       next()
     } else {
     // No connection to database, return error
@@ -176,11 +201,9 @@ export async function createServer(config, db) {
   // Changes API
   if (config.changes) {
   // TODO: add to openapi
-    await setupChangesApi(app, config, db)
+    await setupChangesApi(app, config, database)
   }
-  app.connection = db.connection
+  app.connection = database.connection // TODO: remove this
 
   return app
 }
-
-

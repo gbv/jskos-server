@@ -4,7 +4,6 @@ import { validate } from "jskos-validate"
 import { removeNullProperties } from "../utils/utils.js"
 import { uuid } from "../utils/uuid.js"
 
-import { Concordance, Mapping } from "../src/models.js"
 import { SchemeService } from "./schemes.js"
 
 const validateConcordance = validate.concordance
@@ -15,12 +14,12 @@ import { AbstractService, escapeRegExp } from "./abstract.js"
 
 export class ConcordanceService extends AbstractService {
 
-  constructor(config) {
-    super(config)
-    this.schemeService = new SchemeService(config)
-    this.uriBase = config.baseUrl + "concordances/"
-    this.model = Concordance
+  constructor(config, database) {
+    super(config, database)
+    this.model = database.model("concordance")
     this.modelName = ["a concordance", "concordances"]
+    this.schemeService = new SchemeService(config, database)
+    this.uriBase = config.baseUrl + "concordances/"
   }
 
   /**
@@ -216,7 +215,7 @@ export class ConcordanceService extends AbstractService {
 
   async getMappingsCountForConcordance(concordance) {
     const uris = [concordance.uri].concat(concordance.identifier || [])
-    return await Mapping.countDocuments({ $or: uris.map(uri => ({ "partOf.uri": uri })) })
+    return await this.database.model("mapping").countDocuments({ $or: uris.map(uri => ({ "partOf.uri": uri })) })
   }
 
   async postAdjustmentForConcordance(uriOrId) {

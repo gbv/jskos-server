@@ -11,10 +11,9 @@ import { app } from "../server.js"
 import { setupChangesApi } from "../utils/changes.js"
 import { objectTypes } from "jskos-tools"
 import mongoose from "mongoose"
-import { SchemeService } from "../services/schemes.js"
 
-import { Database } from "../src/database.js"
-const db = new Database(config)
+import { createServices } from "../services/index.js"
+const services = createServices(config)
 
 // Map each route to its collection name and expected JSKOS type
 const routes = {
@@ -30,7 +29,7 @@ describe("WebSocket Change‐Streams (integration)", function () {
 
   before(async () => {
     await setupInMemoryMongo({ replSet: true })
-    await setupChangesApi(app, config, db)
+    await setupChangesApi(app, config, services.database)
     await createCollectionsAndIndexes()
     // optionally spin up your HTTP+WS server here
   })
@@ -52,10 +51,9 @@ describe("WebSocket Change‐Streams (integration)", function () {
   }
 
   it("emits a complete update when an existing vocabulary is imported again", async () => {
-    const schemes = new SchemeService(config)
     const uri = "urn:test:reimported-vocabulary"
     const type = objectTypes.ConceptScheme.type[0]
-    const importScheme = label => schemes.createItem({
+    const importScheme = label => services.schemes.createItem({
       bodyStream: Readable.from([{
         uri,
         type: [type],

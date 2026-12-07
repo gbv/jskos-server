@@ -1,8 +1,6 @@
 #!/usr/bin/env node
 
 import config from "../config/index.js"
-import { Database } from "../src/database.js"
-const db = new Database(config)
 import yesno from "yesno"
 import jskos from "jskos-tools"
 
@@ -67,7 +65,7 @@ const logError = ({ message, showHelp = false, exit = false }) => {
     cli.showHelp()
   }
   if (exit) {
-    db.disconnect()
+    //db.disconnect()
     process.exit(1)
   }
 }
@@ -132,7 +130,7 @@ const services = createServices(config)
 (async () => {
   // 1. Connect to database.
   try {
-    await db.connect()
+    await services.database.connect()
   } catch (error) {
     logError({
       message: error,
@@ -252,6 +250,6 @@ const services = createServices(config)
     log()
   }
 
-  db.disconnect()
+  services.database.disconnect()
   log(`End of import script: ${new Date()}`)
 })()

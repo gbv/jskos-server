@@ -2,19 +2,18 @@ import { uuid, isValidUuid } from "../utils/uuid.js"
 import { removeNullProperties } from "../utils/utils.js"
 import jskos from "jskos-tools"
 import { validate } from "jskos-validate"
-import { Annotation, Mapping, Concept } from "../src/models.js"
 import { InvalidBodyError, ForbiddenAccessError } from "../errors/index.js"
 
 import { AbstractService, escapeRegExp } from "./abstract.js"
 
 export class AnnotationService extends AbstractService {
 
-  constructor(config) {
-    super(config)
+  constructor(config, database) {
+    super(config, database)
+    this.model = database.model("annotation")
+    this.modelName = ["an annotation", "annotations"]
     this.baseUri = config.baseUrl + "annotations/"
     this.config = config.annotations || {}
-    this.model = Annotation
-    this.modelName = ["an annotation", "annotations"]
   }
 
   // Wrapper around validate.annotation that also checks the `body` field and throws errors if necessary.
@@ -27,7 +26,8 @@ export class AnnotationService extends AbstractService {
     }
     // Check `body` property
     if (body?.length) {
-      const mismatchTagConcepts = await Concept.find({ "inScheme.uri": this.config.mismatchTagVocabulary?.uri })
+      const model = this.database.model("concept")
+      const mismatchTagConcepts = await model.find({ "inScheme.uri": this.config.mismatchTagVocabulary?.uri })
       if (data.bodyValue !== "-1") {
         throw new InvalidBodyError("Property `body` is currently only allowed with when `bodyValue` is set to \"-1\".")
       }
@@ -139,7 +139,8 @@ export class AnnotationService extends AbstractService {
     // Change target to object and add mapping content identifier if possible
     const target = item.target?.id || item.target
     if (!item.target?.state?.id) {
-      const mapping = await Mapping.findOne({ uri: target })
+      const model = this.database.model("mapping")
+      const mapping = await model.findOne({ uri: target })
       const contentId = mapping && (mapping.identifier || []).find(id => id.startsWith("urn:jskos:mapping:content:"))
       item.target = contentId ? {
         id: target,

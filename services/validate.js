@@ -7,9 +7,9 @@ import { AbstractService } from "./abstract.js"
 
 export class ValidateService extends AbstractService {
 
-  constructor(config) {
-    super(config)
-    this.schemeService = new SchemeService(config)
+  constructor(config, database) {
+    super(config, database)
+    this.schemeService = new SchemeService(config, database)
   }
 
   async validate(data, { unknownFields, type, knownSchemes = false } = {}) {

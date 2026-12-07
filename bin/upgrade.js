@@ -3,10 +3,9 @@
 import { Upgrader } from "../utils/version.js"
 import config from "../config/index.js"
 
-const upgrader = new Upgrader(config)
-
 import { Database } from "../src/database.js"
 const db = new Database(config)
+const upgrader = new Upgrader(config, db)
 
 await (async () => {
   await db.connect({ upgrade: false })

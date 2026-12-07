@@ -2,7 +2,6 @@ import jskos from "jskos-tools"
 import { validate } from "jskos-validate"
 import { bulkOperationForEntities, uniq } from "../utils/utils.js"
 import { addKeywords } from "../utils/searchHelper.js"
-import { Concept } from "../src/models.js"
 import { SchemeService } from "../services/schemes.js"
 import { MalformedBodyError, MalformedRequestError, EntityNotFoundError, InvalidBodyError, DatabaseAccessError } from "../errors/index.js"
 
@@ -41,11 +40,11 @@ export function queryToAggregation(query) {
 
 export class ConceptService extends AbstractService {
 
-  constructor(config) {
-    super(config)
-    this.schemeService = new SchemeService(config)
-    this.model = Concept
+  constructor(config, database) {
+    super(config, database)
+    this.model = database.model("concept")
     this.modelName = ["a concept", "concepts"]
+    this.schemeService = new SchemeService(config, database)
   }
 
   retrieveItems(query, $skip, $limit, narrower = true) {

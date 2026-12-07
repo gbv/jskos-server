@@ -13,7 +13,7 @@ export class Database {
     this.log = config
     this.mongo = config.mongo
     this.serverVersion = config.serverVersion
-    this.upgrader = new Upgrader(config)
+    this.upgrader = new Upgrader(config, this)
 
     this.connection = mongoose.connection
 
@@ -27,6 +27,10 @@ export class Database {
 
   model(type) {
     return type === "meta" ? Meta : models[type]
+  }
+
+  types() {
+    return Object.keys(models)
   }
 
   async connect() {

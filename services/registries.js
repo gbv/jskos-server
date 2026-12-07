@@ -1,24 +1,19 @@
 import { removeNullProperties } from "../utils/utils.js"
 import { validate } from "jskos-validate"
-import { Registry } from "../src/models.js"
 import { addKeywords } from "../utils/searchHelper.js"
 import { EntityNotFoundError, DatabaseAccessError, InvalidBodyError, MalformedBodyError } from "../errors/index.js"
 import allTypes from "../utils/types.js"
 
 import { AbstractService } from "./abstract.js"
 
-// TODO: get via factory Method
-import { models } from "../src/models.js"
-
 export class RegistryService extends AbstractService {
 
-  constructor(config) {
-    super(config)
+  constructor(config, database) {
+    super(config, database)
+    this.model = database.model("registry")
+    this.modelName = ["a registry", "registries"]
     this.config = config.registries || {}
     this.types = {}
-
-    this.model = Registry
-    this.modelName = ["a registry", "registries"]
 
     // TODO: duplicated code in config.setup
     for (let type of allTypes) {
@@ -245,7 +240,8 @@ export class RegistryService extends AbstractService {
           error = `invalid ${typeSingular} in registry`
           // TODO: use validator.errors error object
         } else if (mustExist) {
-          const found = await models[typeSingular].findOne({ uri: item.uri }).lean()
+          const model = this.database.model(typeSingular)
+          const found = await model.findOne({ uri: item.uri }).lean()
           if (!found) {
             error = `${typeSingular} not found with uri: ${item.uri}`
           }

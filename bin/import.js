@@ -197,8 +197,6 @@ import http from "node:http"
 import https from "node:https"
 import * as anystream from "json-anystream"
 import { TSVReader, toJskosMapping } from "sssom-js"
-import { Database } from "../src/database.js"
-const db = new Database(config)
 
 import { createServices } from "../services/index.js"
 const services = createServices(config)
@@ -207,7 +205,7 @@ import { bulkOperationForEntities, addMappingSchemes } from "../utils/utils.js"
 
 ; (async () => {
   try {
-    await db.connect()
+    await services.database.connect()
   } catch (err) {
     fail(err)
   }
@@ -241,7 +239,7 @@ import { bulkOperationForEntities, addMappingSchemes } from "../utils/utils.js"
     }
   }
 
-  db.disconnect()
+  services.database.disconnect()
   log()
   log(`End of import script: ${new Date()}`)
 })()

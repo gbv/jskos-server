@@ -17,11 +17,11 @@ export const getPath = (obj, path) => {
 
 
 export class AbstractService {
-  constructor(config) {
-    // logging methods
+  constructor(config, database) {
     this.log = config.log
     this.warn = config.warn
     this.error = config.error
+    this.database = database
   }
 
   // Low-level database lookup an item by its id

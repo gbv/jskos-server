@@ -1,10 +1,10 @@
-import { models } from "../src/models.js"
 import { AbstractService } from "./abstract.js"
 
 export class DataService extends AbstractService {
   async getData(req, authenticator, adjuster) {
     const uris = req.query.uri?.split("|") ?? []
-    return [].concat(...await Promise.all(Object.keys(models).map(async type => {
+    const types = this.database.types()
+    return [].concat(...await Promise.all(types.map(async type => {
 
       // Don't return data the user is not authorized to read
       try {
@@ -15,7 +15,7 @@ export class DataService extends AbstractService {
         return []
       }
 
-      const model = models[type]
+      const model = this.database.model(type)
       const prop = model.schema.paths.id ? "id" : "uri"
       const results = await model.find({
         $or: [
