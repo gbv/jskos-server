@@ -6,6 +6,7 @@ import { wrapAsync, supportDownloadFormats, returnJSON, returnJSONCreated, handl
 import { Authenticator } from "../utils/auth.js"
 
 import { createServices } from "../services/index.js"
+import { parameterRefs, downloadParameter } from "../utils/status.js"
 
 export class Router {
 
@@ -31,10 +32,17 @@ export class Router {
 
   // action methods
 
-  read(path, config, service, formats = []) {
+  read(path, config, service, formats = [], operation = {}) {
     if (config) {
       const name = service.modelName[1]
-      this.about("get", path, { summary: `Lists details of ${name}`, auth: config.auth })
+      this.about("get", path, {
+        summary: `List ${name}`,
+        auth: config.auth,
+        parameters: [
+          ...parameterRefs("limit", "offset", "properties"),
+          ...(formats.length ? [downloadParameter(formats)] : []),
+        ],
+      }, operation)
       this.router.get(
         path,
         this.authenticate(config.auth),
@@ -52,7 +60,7 @@ export class Router {
     if (config) {
       const name = service.modelName[0]
       const path = "/:_id"
-      this.about("get", path, { summary: `Returns ${name}`, auth: config.auth })
+      this.about("get", path, { summary: `Get ${name}`, auth: config.auth, parameters: parameterRefs("properties") })
       this.router.get(
         path,
         this.authenticate(config.auth),
@@ -65,13 +73,14 @@ export class Router {
     }
   }
 
-  suggest(path, config, service, deprecated) {
+  suggest(path, config, service, deprecated, operation = {}) {
     if (config) {
       this.about("get", path, {
-        summary: `Return search suggestions for ${service.modelName[1]}`,
+        summary: `Suggest ${service.modelName[1]}`,
         deprecated,
         auth: config.auth,
-      })
+        parameters: parameterRefs("limit", "offset"),
+      }, operation)
       this.router.get(
         path,
         this.authenticate(config.auth),
@@ -83,13 +92,14 @@ export class Router {
     }
   }
 
-  search(path, config, service, deprecated) {
+  search(path, config, service, deprecated, operation = {}) {
     if (config) {
       this.about("get", path, {
-        summary: `Search for ${service.modelName[1]}`,
+        summary: `Search ${service.modelName[1]}`,
         deprecated,
         auth: config.auth,
-      })
+        parameters: parameterRefs("limit", "offset", "properties"),
+      }, operation)
       this.router.get(
         path,
         this.authenticate(config.auth),
@@ -102,12 +112,12 @@ export class Router {
     }
   }
 
-  create(path, config, service) {
+  create(path, config, service, operation = {}) {
     if (config) {
       this.about("post", path, {
-        summary: `Save ${service.modelName[1]} in the database`,
+        summary: `Create ${service.modelName[1]}`,
         auth: config.auth,
-      })
+      }, operation)
       this.router.post(
         path,
         this.authenticate(config.auth),
@@ -125,12 +135,12 @@ export class Router {
     }
   }
 
-  update(path, config, service) {
+  update(path, config, service, operation = {}) {
     if (config) {
       this.about("put", path, {
-        summary: `Update ${service.modelName[0]} in the database`,
+        summary: `Replace ${service.modelName[0]}`,
         auth: config.auth,
-      })
+      }, operation)
       this.router.put(
         path,
         this.authenticate(config.auth),
@@ -145,9 +155,9 @@ export class Router {
       )
       if (service.patch) { // TODO: implement for all services
         this.about("patch", path, {
-          summary: `Adjust ${service.modelName[0]} in the database`,
+          summary: `Update ${service.modelName[0]}`,
           auth: config.auth,
-        })
+        }, operation)
         this.router.patch(
           path,
           this.authenticate(config.auth),
@@ -163,12 +173,12 @@ export class Router {
     }
   }
 
-  delete(path, config, service) {
+  delete(path, config, service, operation = {}) {
     if (config) {
       this.about("delete", path, {
-        summary: `Deletes ${service.modelName[0]} from the database`,
+        summary: `Delete ${service.modelName[0]}`,
         auth: config.auth,
-      })
+      }, operation)
       this.router.delete(
         path,
         this.authenticate(config.auth),
@@ -189,18 +199,22 @@ export class Router {
     this.router[method](path, ...args)
   }
 
-  // add documentation of an endpoint operation
-  about(method, path, operation) {
+  /**
+   * Adds documentation of an endpoint operation.
+   *
+   * @param {string} method HTTP method in lowercase
+   * @param {string} path Express path of the endpoint
+   * @param {Object|string} operation operation with `auth` flag, or its summary
+   * @param {Object} [additions] fields to add to the operation, with `parameters` appended to existing ones
+   */
+  about(method, path, operation, { parameters = [], ...additions } = {}) {
     path = path.replace(":_id","{id}")
     if (typeof operation === "string") {
       operation = { summary: operation }
-    } else {
-      if (operation.auth) {
-        operation.security = [{bearerJWT:[]}]
-      }
-      //: operation
-      // TODO: remove auth
-      delete operation.auth
+    }
+    operation = { ...operation, ...additions }
+    if (parameters.length) {
+      operation.parameters = [...operation.parameters ?? [], ...parameters]
     }
     ;(this.spec[path] ??= {})[method] = operation
   }

@@ -1,6 +1,7 @@
 import express from "express"
 import { wrapAsync, returnJSON } from "./utils.js"
 import { Router } from "./router.js"
+import { parameterRefs } from "../utils/status.js"
 
 export default config => {
   const router = new Router(config)
@@ -13,7 +14,11 @@ export default config => {
   router.endpoint(
     "get",
     "/suggest",
-    "Suggests notations used in mappings",
+    {
+      summary: "Suggest notations used in mappings",
+      auth: concepts?.read?.auth,
+      parameters: parameterRefs("limit", "offset"),
+    },
     router.authenticate(concepts?.read?.auth),
     wrapAsync(async (req) => {
       return await service.getNotationSuggestions(req.query)
@@ -25,7 +30,11 @@ export default config => {
   router.endpoint(
     "get",
     "/voc",
-    "Returns all concept schemes used in mappings",
+    {
+      summary: "List concept schemes used in mappings",
+      auth: schemes?.read?.auth,
+      parameters: parameterRefs("limit", "offset", "properties"),
+    },
     router.authenticate(schemes?.read?.auth),
     wrapAsync(async (req) => {
       return await service.getMappingSchemes(req.query)
@@ -39,7 +48,11 @@ export default config => {
     router.endpoint(
       "get",
       "/infer",
-      "Returns mappings based on stored mappings and mappings derived by inference",
+      {
+        summary: "List mappings including inferred ones",
+        auth: mappings.read.auth,
+        parameters: parameterRefs("limit", "offset", "properties"),
+      },
       router.authenticate(mappings.read.auth),
       wrapAsync(async req => service.inferMappings(req.query)),
       router.paginationHeaders,
@@ -50,7 +63,7 @@ export default config => {
     router.endpoint(
       "get",
       "/apply",
-      "Apply mappings to a JSKOS set",
+      { summary: "Apply mappings to a JSKOS set", auth: mappings.read.auth },
       router.authenticate(mappings.read.auth),
       wrapAsync(async req => service.applyMappings(req.query)),
       returnJSON,
@@ -59,7 +72,7 @@ export default config => {
     router.endpoint(
       "post",
       "/apply",
-      "Apply mappings to a JSKOS set",
+      { summary: "Apply mappings to a JSKOS set", auth: mappings.read.auth },
       router.authenticate(mappings.read.auth),
       express.json(),
       wrapAsync(async req => service.applyMappings(req.query, req.body)),
