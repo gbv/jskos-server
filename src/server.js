@@ -12,6 +12,7 @@ import { getUser } from "../utils/users.js"
 import * as errors from "../errors/index.js"
 import expressWs from "express-ws"
 import { setupChangesApi } from "../utils/changes.js"
+import { createMcpEndpoint } from "../routes/mcp.js"
 
 export async function createServer(config, db) {
   const app = express()
@@ -161,6 +162,11 @@ export async function createServer(config, db) {
   // These routes are always enabled
   enableRoutes("/data", createRouter.data(config), "General")
   enableRoutes("/validate", createRouter.validate(config), "General")
+
+  // MCP tools are derived from the OpenAPI Description, so all routes must be enabled before
+  if (config.mcp) {
+    app.all("/mcp", createMcpEndpoint(config, openapi.description))
+  }
 
   // Error handling
   app.use((error, req, res, next) => {

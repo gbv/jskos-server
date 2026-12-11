@@ -87,6 +87,10 @@
     "changesApi": {
       "description": "Ignored but allowed for backwards compatibility"
     },
+    "mcp": {
+      "description": "Enable the MCP endpoint at /mcp with read-only tools for publicly readable data",
+      "type": "boolean"
+    },
     "changes" : {
       "description": "Configuration of change stream endpoints",
       "anyOf": [

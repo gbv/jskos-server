@@ -79,6 +79,7 @@ JSKOS Server implements the JSKOS API web service and storage for [JSKOS] data s
   - [PATCH /annotations/:\_id](#patch-annotations_id)
   - [DELETE /annotations/:\_id](#delete-annotations_id)
   - [Change Stream Endpoints](#change-stream-endpoints)
+  - [MCP Endpoint](#mcp-endpoint)
   - [Errors](#errors)
 - [Deployment](#deployment)
   - [Notes about depolyment on Ubuntu](#notes-about-depolyment-on-ubuntu)
@@ -219,6 +220,7 @@ All missing keys will be defaulted from `config/config.default.json`. See [endpo
     "mismatchTagVocabulary": null
   },
   "changes": false,
+  "mcp": false,
   "anonymous": false,
   "identityProviders": null,
   "identityGroups": {},
@@ -325,6 +327,11 @@ Setting `mustExist` to true and `uriRequired` to false results in an invalid con
   Milliseconds to wait between each retry attempt when checking replica-set status.
 
 Only once the replica set is confirmed will the `/…/changes` endpoints become active, unless MongoDB does is not running with replica set.
+
+#### MCP Configuration
+
+The [MCP Endpoint](#mcp-endpoint) is only enabled if `mcp` is set to `true`.
+It only offers tools for endpoints that are enabled and can be read without authentication.
 
 #### Mapping Mismatch Tagging for Negative Assessment Annotations
 
@@ -2587,6 +2594,28 @@ Each message is a JSON object with the following fields:
 ```
 
 </details>
+
+### MCP Endpoint
+
+If [enabled](#mcp-configuration), JSKOS Server provides a [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) endpoint at `/mcp`.
+AI assistants such as Claude or ChatGPT can use it to answer questions about the data of the instance.
+The endpoint uses the Streamable HTTP transport without sessions and is read-only.
+
+The endpoint is currently limited to the following tools:
+
+* **`search_vocabularies`** searches concept schemes by keyword or notation, like [GET /voc/search](#get-vocsearch)
+* **`list_vocabularies`** lists concept schemes with filters, like [GET /voc](#get-voc)
+
+To connect an AI assistant, add the public URL of the endpoint (e.g. `https://example.org/mcp`) as a remote MCP server:
+
+* **Claude** (web and desktop): *Settings → Connectors → Add custom connector*
+* **ChatGPT**: enable *Developer mode* under *Settings → Apps → Advanced settings*, then create an app with the URL
+* **Claude Code**: `claude mcp add --transport http jskos https://example.org/mcp`
+
+A local instance can only be reached by clients running on the same machine:
+
+* **Claude Code**: `claude mcp add --transport http jskos http://localhost:3000/mcp`
+* **Claude Desktop**: add a local MCP server that runs [mcp-remote](https://www.npmjs.com/package/mcp-remote) with `npx mcp-remote http://localhost:3000/mcp`
 
 ### Errors
 If possible, errors will be returned as a JSON object in the following format (example):

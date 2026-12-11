@@ -76,6 +76,7 @@
     "mixedTypes": false
   },
   "changes": false,
+  "mcp": false,
   "anonymous": false,
   "identityProviders": null,
   "identityGroups": {},
