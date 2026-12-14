@@ -1687,6 +1687,35 @@ describe("Express Server", () => {
       })
     })
 
+    it("should filter versionOf=any and versionOf=none with correct total counts", async () => {
+      const db = app.connection
+      const versionedUri = "http://dewey.info/scheme/edition/e23/"
+      await db.collection("terminologies").updateOne(
+        { _id: versionedUri },
+        { $set: { versionOf: [{ uri: "http://example.org/version" }] } },
+      )
+
+      try {
+        const any = await chai.request.execute(app)
+          .get("/voc?versionOf=any")
+        any.should.have.status(200)
+        assert.strictEqual(any.body.length, 1)
+        assert.strictEqual(any.body[0].uri, versionedUri)
+        assert.strictEqual(any.headers["x-total-count"], "1")
+
+        const none = await chai.request.execute(app)
+          .get("/voc?versionOf=none")
+        none.should.have.status(200)
+        assert.strictEqual(none.body.length, 2)
+        assert.strictEqual(none.headers["x-total-count"], "2")
+      } finally {
+        await db.collection("terminologies").updateOne(
+          { _id: versionedUri },
+          { $unset: { versionOf: "" } },
+        )
+      }
+    })
+
     it("should also GET the three vocabularies at the /data endpoint", async () => {
       const res = await chai.request.execute(app)
         .get("/data")

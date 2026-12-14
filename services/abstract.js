@@ -249,10 +249,17 @@ export class AbstractService {
 
     for (let key in commonFields) {
       if (query[key]) {
-        const values = query[key].split("|").filter(s => s)
         const index = commonFields[key]
-        if (values.length) {
-          criteria.push({[index]: { $in: values }})
+        const value = query[key]
+        if (index.endsWith(".uri") && (value === "any" || value === "none")) {
+          criteria.push({
+            [index.replace(".uri", ".0")]: { $exists: value === "any" },
+          })
+        } else {
+          const values = value.split("|").filter(s => s)
+          if (values.length) {
+            criteria.push({[index]: { $in: values }})
+          }
         }
       }
     }

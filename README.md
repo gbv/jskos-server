@@ -805,6 +805,7 @@ All API methods stick to the following rules, unless otherwise specified.
   - Properties can be explicitly re-added by prefixing them with `+`, e.g. `properties=-from,to,+from` will only remove the `to` property.
   - Note that the `+` sign has to be properly encoded as `%2B`, otherwise it will be interpreted as a space.
 - All `GET` endpoints (except for `/status` and those with `:_id`) offer pagination via `limit=[number]` (default: 100) and `offset=[number]` (default: 0) parameters. In the response, there will be a `Link` header like described in the [GitHub API documentation](https://developer.github.com/v3/#pagination), as well as a `X-Total-Count` header containing the total number of results. Pagination is disabled when parameter `download` is supported and given.
+- Query parameters that expect a repeatable URI (separated by `|`), also support special values `any` and `none`.
 
 #### Write access
 - `POST`/`PUT`/`PATCH`/`DELETE` requests require [authentication](#authentication) via a JWT from [login-server](https://github.com/gbv/login-server) in the header. Exception: Authentication for certain actions on certain endpoints can be disabled (see [configuration](#configuration)).
@@ -1100,11 +1101,11 @@ Lists all concordances for mappings.
 
   `uri=[uri]` URIs for concordances separated by `|`
 
-  `fromScheme=[uri|notation]` only show concordances from concept scheme (URI or notation) (separated by `|`)
+  `fromScheme=[uri|notation]` only show concordances from concept scheme (URI or notation) (separated by `|`), or `any`, or `none`.
 
-  `toScheme=[uri|notation]` only show concordances to concept scheme (URI or notation) (separated by `|`)
+  `toScheme=[uri|notation]` only show concordances to concept scheme (URI or notation) (separated by `|`), or `any`, or `none`.
 
-  `creator=[creator]` only show concordances from creator (separated by `|`)
+  `creator=[creator]` only show concordances from creator (separated by `|`), or `any`, or `none`.
 
   `mode=[mode]` specify the mode for the parameters above, one of `and` (default) and `or`
 
@@ -1245,9 +1246,9 @@ Returns an array of mappings. Each mapping has a property `uri` under which the 
 
   `type=[uri1|uri2|...]` only show mappings that conform to a certain type or types (see [JSKOS Concept Mappings]) (URIs separated by `|`)
 
-  `partOf=[uri1|uri2|...]` only show mappings that are part of certain concordances (URIs separated by `|`); value `none` returns mappings that are not part of a concordance, value `any` returns mappings that are part of any concordance
+  `partOf=[uri1|uri2|...]` only show mappings that are part of certain concordances (`any`, `none`, or URIs separated by `|`).
 
-  `creator=[string1|string2|...]` only show mappings that have a certain creator (separated by `|`)
+  `creator=[string1|string2|...]` only show mappings that have a certain creator (separated by `|`), or `any`, or `none`.
 
   `annotatedBy=[uri1|uri2|...]` has annotations by user with URI(s)
 
@@ -1711,15 +1712,15 @@ Lists supported terminologies (concept schemes).
 
     // Note: The `language` parameter at other endpoints means "give me labels in these languages". That's why it should have a different name here. Until then, it is removed.
 
-  `subject=URIs` subject URI(s) to filter schemes, separated by `|`
+  `subject=URIs` subject URI(s) to filter schemes, separated by `|`, or `any`, or `none`
 
-  `license=URIs` license URI(s) to filter schemes, separated by `|`
+  `license=URIs` license URI(s) to filter schemes, separated by `|`, or `any`, or `none`
 
-  `publisher=URIs` publisher URI(s) to filter schemes, separated by `|`
+  `publisher=URIs` publisher URI(s) to filter schemes, separated by `|`, or `any`, or `none`
 
-  `partOf=URIs` filter by registry URI that is listed in `partOf` field of the scheme, separated by `|`
+  `partOf=URIs` filter by registry URI that is listed in `partOf` field of the scheme, separated by `|`, or `any`, or `none`
 
-  `versionOf=URIs` filter by URI that is listed in `versionOf` field of the scheme, separated by `|`
+  `versionOf=URIs` filter by URI that is listed in `versionOf` field of the scheme, separated by `|`, or `any`, or `none`
 
   `sort=[property]` sort the results by a certain property. Possible values: `label` (preferred or alternative label in English or other languages), `notation` (string), `created` (timestamp), `modified` (timestamp), `counter` (number after last `/` in URI)
 
@@ -2413,7 +2414,7 @@ Returns an array of annotations. Each annotation has a property `id` under which
 
   `id=[id]` specify an annotation ID
 
-  `creator=[uriOrName]` only return annotations that have a certain creator (name or URI) (separated by `|`)
+  `creator=[uriOrName]` only return annotations that have a certain creator (name or URI) (separated by `|`) or `any` or `none`
 
   `target=[target]` only return annotations with a specific target URI (e.g. a mapping URI)
 
