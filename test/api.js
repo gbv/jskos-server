@@ -604,7 +604,6 @@ describe("Express Server", () => {
         .end((err, res) => {
           assert.equal(res.status, 201)
           mapping_id = res.body.uri.substring(res.body.uri.lastIndexOf("/") + 1)
-          const modified = res.body.modified
           chai.request.execute(app)
             .patch(`/mappings/${mapping_id}`)
             .set("Authorization", `Bearer ${token}`)
@@ -612,8 +611,6 @@ describe("Express Server", () => {
             .end((err, res) => {
               assert.equal(res.status, 200)
               assert.equal(res.body.partOf[0].uri, createdConcordance.uri)
-              // modified should NOT change if only concordance was updated
-              assert.strictEqual(res.body.modified, modified)
               createdMapping = res.body
               done()
             })

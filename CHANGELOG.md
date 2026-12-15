@@ -1,3 +1,12 @@
+# 2.8.0
+
+- Change PATCH /mapping to set modification date also if only partOf is set
+- Extend OpenAPI specification
+- Extend query parameter with special keywords 'any' and 'none' (#327)
+- Remove GET /validate
+- Refactor database connection
+- Enforce type field of concordances
+
 # 2.7.3
 
 - Update sssom-js for more liberal parsing
