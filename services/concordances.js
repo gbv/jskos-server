@@ -115,6 +115,9 @@ export class ConcordanceService extends AbstractService {
     // Check if schemes are available and replace them with URI/notation only
     await this.schemeService.replaceSchemeProperties(concordance, ["fromScheme", "toScheme"], false)
 
+    // type (ignore additional types, although these are allowed in JSKOS)
+    concordance.type = ["http://rdf-vocabulary.ddialliance.org/xkos#Correspondence"]
+
     // _id and URI
     delete concordance._id
     if (concordance.uri) {

@@ -11,7 +11,7 @@ import { RegistryService } from "../services/registries.js"
 
 import { addKeywords } from "./searchHelper.js"
 
-export class Version {
+class Version {
 
   constructor(version) {
     this.version = version
@@ -19,10 +19,6 @@ export class Version {
     this.major = major
     this.minor = minor
     this.patch = patch
-
-    for (let type of ["scheme","concordance","mapping","annotation"]) {
-      this[`${type}Model`] = this.database.model(type)
-    }
   }
 
   gt(version) {
@@ -63,6 +59,10 @@ export class Upgrader {
     this.mappingService = new MappingService(config, database)
     this.conceptService = new ConceptService(config, database)
     this.registryService = new RegistryService(config, database)
+
+    for (let type of ["scheme","concordance","mapping","annotation"]) {
+      this[`${type}Model`] = database.model(type)
+    }
   }
 
   // Returns an array of version strings for which upgrades are necessary.
@@ -324,7 +324,7 @@ export class Upgrader {
   }
   async "2.5.0"() {
     console.log("Adding mapping sameness identifier to all existing mappings...")
-    let updatedCount = 0
+    let count = 0
     const cursor = this.mappingModel.find().lean().cursor()
     for await (const mapping of cursor) {
       // Skip if sameness identifier already present
@@ -333,8 +333,19 @@ export class Upgrader {
       }
       const updated = await jskos.addMappingIdentifiers(mapping)
       await this.mappingModel.updateOne({ _id: mapping._id }, { $set: { identifier: updated.identifier } })
-      updatedCount += 1
+      count += 1
     }
-    console.log(`... done (${updatedCount} mappings updated).`)
+    console.log(`... done (${count} mappings updated).`)
+  }
+  async "2.8.0"() {
+    console.log("Setting type of concordances...")
+    const type = ["http://rdf-vocabulary.ddialliance.org/xkos#Correspondence"]
+    let count = 0
+    const cursor = this.concordanceModel.find().lean().cursor()
+    for await (const item of cursor) {
+      await this.mappingModel.updateOne({ _id: item._id }, { $set: { type } })
+      count += 1
+    }
+    console.log(`... done (${count} concordances updated).`)
   }
 }

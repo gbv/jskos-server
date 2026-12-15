@@ -491,7 +491,10 @@ describe("Express Server", () => {
           uri: createdConcordance.uri,
         })
       assert.ok(res.body[0])
-      assert.deepStrictEqual(res.body[0], createdConcordance)
+      assert.deepStrictEqual(res.body[0], {
+        type: ["http://rdf-vocabulary.ddialliance.org/xkos#Correspondence"],
+        ...createdConcordance,
+      })
     })
 
     it("should PUT a concordance", done => {

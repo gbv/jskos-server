@@ -10,8 +10,9 @@ const upgrader = new Upgrader(config, db)
 await (async () => {
   await db.connect({ upgrade: false })
   const meta = await db.model("meta").findOne()
-  const list = upgrader.getUpgrades(meta.version, { forceLatest: process.argv.includes("-f") || process.argv.includes("--force-latest") })
   console.log()
+  console.log(`Checking for updates of model version ${meta.version}.`)
+  const list = upgrader.getUpgrades(meta.version, { forceLatest: process.argv.includes("-f") || process.argv.includes("--force-latest") })
   if (list.length) {
     try {
       await upgrader.performUpgrades(list, meta)
