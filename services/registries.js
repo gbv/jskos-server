@@ -1,7 +1,7 @@
 import { removeNullProperties } from "../utils/utils.js"
 import { validate } from "jskos-validate"
 import { addKeywords } from "../utils/searchHelper.js"
-import { EntityNotFoundError, DatabaseAccessError, InvalidBodyError, MalformedBodyError } from "../errors/index.js"
+import { EntityNotFoundError, InvalidBodyError, MalformedBodyError } from "../errors/index.js"
 import allTypes from "../utils/types.js"
 
 import { AbstractService } from "./abstract.js"
@@ -37,36 +37,26 @@ export class RegistryService extends AbstractService {
    * @param {string} action one of "create" or "update"
    * @returns {Object} prepared registry
    */
-  async prepareAndCheckItemForAction(registry, action) {
+  async preAdjustment(registry) {
     if (typeof registry !== "object") {
       throw new MalformedBodyError("Invalid registry object")
     }
 
-    if (["create", "update"].includes(action)) {
-      // Validate registry
-      if (!validate.registry(registry)) {
-        // TODO: use error object
-        const msgs = validate.registry.errorMessages || ["Registry validation failed"]
-        throw new InvalidBodyError(msgs.join("; "))
-      }
-      if (!registry.uri) {
-        // TODO: how about minting URIs?
-        throw new InvalidBodyError("Registry lacks uri")
-      }
+    await this.validateItem(registry)
 
-      await this.processMembers(registry)
-
-      // Add _id
-      registry._id = registry.uri
-
-      // Add index keywords
-      addKeywords(registry)
-
-      // Remove created for update action // TODO: why?
-      if (action === "update") {
-        delete registry.created
-      }
+    if (!registry.uri) {
+      // TODO: how about minting URIs?
+      throw new InvalidBodyError("Registry lacks uri")
     }
+
+    await this.processMembers(registry)
+
+    // Add _id
+    registry._id = registry.uri
+
+    // Add index keywords
+    addKeywords(registry)
+
     return registry
   }
 
@@ -83,7 +73,7 @@ export class RegistryService extends AbstractService {
    * @throws {DatabaseAccessError} If the database operation fails.
    */
   async updateItem({ body, existing }) {
-    body = await this.prepareAndCheckItemForAction(body, "update")
+    body = await this.preUpdateAdjustment(body)
 
     body.modified = new Date().toISOString()
 
@@ -98,58 +88,34 @@ export class RegistryService extends AbstractService {
     body.id = existing.id
     body._id = existing._id
 
-    // Write item to database
-    await this._replaceItem(existing._id, body)
-
-    // Return the updated registry entry
-    const doc = await this.model.findById(existing._id).lean()
-    if (!doc) {
-      throw new DatabaseAccessError()
-    }
-
-    return doc
+    return await this._replaceItem(existing._id, body)
   }
 
   async patch({ body, existing }) {
-    if (!body) {
-      throw new InvalidBodyError()
-    }
+    this.preparePatch(body)
+
     if (!existing?._id) {
       throw new EntityNotFoundError("Registry not found")
     }
 
-    existing.modified = new Date().toISOString()
-
-    // Protect identity + server-managed fields
-    for (let key of ["_id", "id", "uri", "created"]) {
-      delete body[key]
-    }
-
-    // Merge existing with updates
     Object.assign(existing, body)
 
     removeNullProperties(existing)
 
     await this.processMembers(existing)
 
-    // Validate merged object
-    if (!validate.registry(existing)) {
-      const msgs = validate.registry.errorMessages || []
-      throw new InvalidBodyError(
-        msgs.join("; ") || "Registry validation failed",
-      )
-    }
+    await this.validateItem(existing)
 
     // Write item to database
-    await this._replaceItem(existing._id, existing)
+    return this._replaceItem(existing._id, existing)
+  }
 
-    // Return the updated registry entry
-    const doc = await this.model.findById(existing._id).lean()
-    if (!doc) {
-      throw new DatabaseAccessError()
+
+  async validateItem(registry) {
+    if (!validate.registry(registry)) {
+      const msgs = validate.registry.errorMessages || ["Registry validation failed"]
+      throw new InvalidBodyError(msgs.join("; "))
     }
-
-    return doc
   }
 
   /**

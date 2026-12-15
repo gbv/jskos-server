@@ -154,7 +154,7 @@ export class ConceptService extends AbstractService {
     if (query.download) {
       return this.retrieveItems(mongoQuery, null, null, false).cursor()
     } else {
-      return this._queryItems(this.model, query, mongoQuery)
+      return this._queryItems(query, mongoQuery)
     }
   }
 
@@ -205,20 +205,9 @@ export class ConceptService extends AbstractService {
     }
   }
 
-  /**
-   * Return a Promise with an array of suggestions in JSKOS format.
-   */
-  async search(query) {
-    let search = query.query || query.search || ""
-    let results = await this.searchItems({ search, voc: query.voc })
-    const { limit, offset } = this._getLimitAndOffset(query)
-    const searchResults = results.slice(offset, offset + limit)
-    searchResults.totalCount = results.length
-    return searchResults
-  }
-
   // Write endpoints start here
 
+  // TODO: reduce code duplication in abstrac.js
   async createItem({ bodyStream, bulk = false, setApi = false, bulkReplace = true, scheme }) {
     if (!bodyStream) {
       throw new MalformedBodyError()
@@ -282,9 +271,9 @@ export class ConceptService extends AbstractService {
   }
 
   async updateItem({ body, existing }) {
-    let concept = await this.prepareAndCheckItemForAction(body, "update")
+    let concept = await this.preUpdateAdjustment(body)
 
-    // Prepare
+    // Prepare (TODO: move this into preUpdate
     const preparation = await this.prepareAndCheckConcepts([concept])
 
     // Throw error if necessary
@@ -298,12 +287,9 @@ export class ConceptService extends AbstractService {
     concept.uri = existing.uri
     concept.created = existing.created
 
-    // Write concept to database
     await this._replaceItem(existing._id, concept)
 
-    // ? Can we return the request without waiting for this step?
     await this.postAdjustmentsForItems(preparation)
-
     return concept
   }
 
@@ -347,36 +333,66 @@ export class ConceptService extends AbstractService {
     })
   }
 
+
   /**
-   * Prepares and checks a list of concepts before inserting/updating (see `prepareAndCheckConcept`).
+   * Prepares and checks a list of concepts before inserting/updating.
+   *
+   * TODO: migrate this method to preAdjustment, so it is can be used
    *
    * @param {Object} allConcept concept objects
    * @returns {Object} preparation object with properties `concepts`, `errors`, `schemeUrisToAdjust`, and `conceptUrisWithNarrower`; needs to be provided to `postAdjustmentsForItems`
    */
   async prepareAndCheckConcepts(allConcepts, { scheme } = {}) {
-    const getSchemeUri = c => c?.inScheme?.[0]?.uri || c?.topConceptOf?.[0]?.uri
     const schemeUrisToAdjust = []
     const concepts = []
     const errors = []
-    // Set inScheme for concepts when `scheme` option is given
-    if (scheme) {
-      allConcepts.forEach(concept => {
-        if (!getSchemeUri(concept)) {
+    for (let concept of allConcepts) {
+      // TODO: cleanup the following
+      try {
+        await this.validateItem(concept)
+
+        if (scheme && !concept.inScheme?.[0]?.uri && !concept.topConceptOf?.[0]?.uri) {
           concept.inScheme = [{ uri: scheme }]
         }
-      })
-    }
-    // Load all schemes for concepts
-    const schemes = await this.schemeService.queryItems({
-      uri: allConcepts.map(c => getSchemeUri(c)).filter(Boolean).join("|"),
-    })
-    for (let concept of allConcepts) {
-      try {
-        await this.prepareAndCheckConcept(concept, schemes)
-        let scheme = concept?.inScheme?.[0]?.uri
-        if (scheme && !schemeUrisToAdjust.includes(scheme)) {
-          schemeUrisToAdjust.push(scheme)
+
+        if (!concept.inScheme && concept.topConceptOf) {
+          concept.inScheme = concept.topConceptOf
         }
+
+        const inSchemeUri = concept.inScheme?.[0]?.uri
+
+        // Load scheme from database if necessary
+        const schemes = await this.schemeService.queryItems({ uri: inSchemeUri })
+        const foundScheme = schemes.find(s => jskos.compare(s, { uri: inSchemeUri }))
+
+        if (!foundScheme) {
+          // Either no scheme at all or not found in database
+          let message = "Error when adding concept to database: "
+          if (inSchemeUri) {
+            message += `Concept scheme with URI ${inSchemeUri} is not supported.`
+          } else {
+            // TODO: what about concepts without inScheme?
+            message += "Concept has no concept scheme."
+          }
+          throw new MalformedRequestError(message)
+        }
+
+        // Adjust URIs of schemes
+        concept.inScheme[0].uri = foundScheme.uri
+        if (concept.topConceptOf?.length) {
+          concept.topConceptOf[0].uri = foundScheme.uri
+        }
+
+        if (inSchemeUri && !schemeUrisToAdjust.includes(inSchemeUri)) {
+          schemeUrisToAdjust.push(inSchemeUri)
+        }
+
+        // Remove `narrower` and `ancestors` properties => we're only using `broader` to build the concept hierarchy
+        delete concept.narrower
+        delete concept.ancestors
+        concept._id = concept.uri
+
+        addKeywords(concept)
         concepts.push(concept)
       } catch (error) {
         errors.push(error)
@@ -389,54 +405,13 @@ export class ConceptService extends AbstractService {
     }
   }
 
-  /**
-   * Prepares and checks a concept before inserting/updating:
-   * - copies `topConceptOf` to `inScheme` if necessary
-   * - validates object, throws error if it doesn't
-   * - makes sure that it has a valid scheme, throws error if it doesn't
-   * - adjust scheme URI if necessary
-   * - adds certain keyword properties necessary for text indexes
-   *
-   * @param {Object} concept concept object
-   * @param {[Object]} schemes array of schemes
-   */
-  async prepareAndCheckConcept(concept, schemes) {
-    concept._id = concept.uri
-    // Add "inScheme" for all top concepts
-    if (!concept.inScheme && concept.topConceptOf) {
-      concept.inScheme = concept.topConceptOf
-    }
-    // Remove `narrower` and `ancestors` properties => we're only using `broader` to build the concept hierarchy
-    delete concept.narrower
-    delete concept.ancestors
-    // Validate concept
-    if (!validate.concept(concept) || !concept.uri) {
+  async validateItem(item) {
+    if (!validate.item(item) || !item.uri) {
       throw new InvalidBodyError()
     }
-    // Check concept scheme
-    const inScheme = concept.inScheme?.[0]
-    // Load scheme from database if necessary
-    if (!schemes || !schemes.length) {
-      schemes = await this.schemeService.queryItems({ uri: inScheme.uri })
+    if (item.inScheme?.length > 1 || item.topConceptOf?.length > 1) {
+      throw new InvalidBodyError("Concept must not belong to more than one scheme")
     }
-    const scheme = schemes.find(s => jskos.compare(s, inScheme))
-    if (!scheme) {
-      // Either no scheme at all or not found in database
-      let message = "Error when adding concept to database: "
-      if (inScheme) {
-        message += `Concept scheme with URI ${inScheme.uri} is not supported.`
-      } else {
-        message += "Concept has no concept scheme."
-      }
-      throw new MalformedRequestError(message)
-    }
-    // Adjust URIs of schemes
-    concept.inScheme[0].uri = scheme.uri
-    if (concept.topConceptOf && concept.topConceptOf.length) {
-      concept.topConceptOf[0].uri = scheme.uri
-    }
-    // Add index keywords
-    addKeywords(concept)
   }
 
   async postAdjustmentsForItems(preparation) {

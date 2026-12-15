@@ -1,7 +1,7 @@
+import { Service } from "./service.js"
 import jskos from "jskos-tools"
-
 import { bulkOperationForEntities } from "../utils/utils.js"
-import { MalformedRequestError, MalformedBodyError, EntityNotFoundError, DatabaseAccessError } from "../errors/index.js"
+import { InvalidBodyError, MalformedRequestError, MalformedBodyError, EntityNotFoundError, DatabaseAccessError } from "../errors/index.js"
 import { toOpenSearchSuggestFormat } from "../utils/searchHelper.js"
 
 export const escapeRegExp = string => string.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")
@@ -54,36 +54,9 @@ export const commonFields = {
   license: "license.uri",
 }
 
-export class AbstractService {
-  constructor(config, database) {
-    this.log = config.log
-    this.warn = config.warn
-    this.error = config.error
-    this.database = database
-  }
+export class AbstractService extends Service {
 
-  // Low-level database lookup an item by its id
-  async retrieveItem(id) {
-    return this.model.findById(id).lean()
-  }
-
-  // Low-level database query for items
-  async retrieveItems(query) {
-    return this.model.find(query).lean()
-  }
-
-  // High-level lookup an item. Throws an error on failure
-  async getItem(id) {
-    if (!id) {
-      throw new MalformedRequestError()
-    }
-    const item = await this.retrieveItem(id)
-    // TODO: find via identifier?
-    if (!item) {
-      throw new EntityNotFoundError(null, id)
-    }
-    return item
-  }
+  // DELETE
 
   // Low-level database delete an item by its internal id
   async deleteItem({ existing }) {
@@ -92,6 +65,27 @@ export class AbstractService {
       throw new DatabaseAccessError()
     }
   }
+
+  // READ
+
+  // Low-level database lookup an item by its id
+  async retrieveItem(_id) {
+    return this.model.findOne({ _id }).lean()
+  }
+
+  // High-level lookup an item. Throws an error on failure
+  async getItem(id) {
+    if (!id) {
+      throw new MalformedRequestError()
+    }
+    const item = await this.retrieveItem(id)
+    if (!item) {
+      throw new EntityNotFoundError(null, id)
+    }
+    return item
+  }
+
+  // SEARCH
 
   // high level access
   async searchItems({ search, voc }) {
@@ -140,7 +134,7 @@ export class AbstractService {
       }
       query = { $and: [query, { $or: uris.map(uri => ({ "inScheme.uri": uri })) }] }
     }
-    let results = await this.retrieveItems(query)
+    let results = await this.model.find(query).lean()
     let _search = search.toUpperCase()
     // Prioritize results
     for (let result of results) {
@@ -214,6 +208,32 @@ export class AbstractService {
   }
 
   /**
+   * Return a Promise with an array of suggestions in JSKOS format.
+   */
+  async search(query) {
+    let search = query.query || query.search || ""
+    let results = await this.searchItems({ search, voc: query.voc })
+    const { limit, offset } = this._getLimitAndOffset(query)
+    const searchResults = results.slice(offset, offset + limit)
+    searchResults.totalCount = results.length
+    return searchResults
+  }
+
+  /**
+   * Returns a Promise with suggestions, either in OpenSearch Suggest Format or JSKOS (?format=jskos).
+   */
+  async getSuggestions(query) {
+    const format = query.format || ""
+    const results = await this.searchItems(query)
+    if (format.toLowerCase() == "jskos") {
+      // Return in JSKOS format with pagination
+      const { limit, offset } = this._getLimitAndOffset(query)
+      return results.slice(offset, offset + limit)
+    }
+    return toOpenSearchSuggestFormat({ query, results })
+  }
+
+  /**
    * Returns normalized limit and offset from query object for pagination.
    */
   _getLimitAndOffset(query) {
@@ -226,19 +246,19 @@ export class AbstractService {
   /**
    * Execute query and add count.
    */
-  async _queryItems(model, query, mongoQuery) {
+  async _queryItems(query, mongoQuery) {
     const { limit, offset } = this._getLimitAndOffset(query)
-    const items = limit ? await model.find(mongoQuery).lean().skip(offset).limit(limit).exec() : []
-    items.totalCount = await this._count(model, [{ $match: mongoQuery }])
+    const items = limit ? await this.model.find(mongoQuery).lean().skip(offset).limit(limit).exec() : []
+    items.totalCount = await this._count(this.model, [{ $match: mongoQuery }])
     return items
   }
 
   /**
-   * Retrieves items (default implementation).
+   * Retrieves items (default implementation, subclasses can override).
    */
   async queryItems(query) {
     const mongoQuery = this._commonFieldsQuery(query)
-    return this._queryItems(this.model, query, mongoQuery)
+    return this._queryItems(query, mongoQuery)
   }
 
   /**
@@ -272,38 +292,38 @@ export class AbstractService {
     return criteria.length ? { $and: criteria } : {}
   }
 
-  /**
-   * Returns a Promise with suggestions, either in OpenSearch Suggest Format or JSKOS (?format=jskos).
-   */
-  async getSuggestions(query) {
-    const format = query.format || ""
-    const results = await this.searchItems(query)
-    if (format.toLowerCase() == "jskos") {
-      // Return in JSKOS format with pagination
-      const { limit, offset } = this._getLimitAndOffset(query)
-      return results.slice(offset, offset + limit)
-    }
-    return toOpenSearchSuggestFormat({ query, results })
-  }
 
-  // to be implemented by subclasses
-  async prepareAndCheckItemForAction(item, _action) {
+  // CREATE
+
+  // Action performed before an item is written
+  async preAdjustment(item) {
     if (typeof item !== "object") {
       throw new MalformedBodyError()
     }
     return item
   }
 
-  // to be implemented by subclasses
+  async preCreateAdjustment(item, options) {
+    return this.preAdjustment(item, options)
+  }
+
+  async preUpdateAdjustment(item, options) {
+    return this.preAdjustment(item, options)
+  }
+
+  // Action performed after an item has been written
   async postAdjustmentsForItems(items) {
     return items
+  }
+
+  async postAdjustment(_uriOrId) {
   }
 
   async createItem({ bodyStream, bulk = false, bulkReplace = true, user, admin = false, scheme }) {
     let { items, isMultiple } = await this._readBodyStream(bodyStream)
 
     items = await Promise.all(items.map(item => {
-      return this.prepareAndCheckItemForAction(item, "create", { admin, user, bulk, scheme })
+      return this.preCreateAdjustment(item, { admin, user, bulk, scheme })
         .catch(error => {
           if (bulk) {
             return null
@@ -331,11 +351,22 @@ export class AbstractService {
    * Replace item in database and raise error on failure.
    */
   async _replaceItem(_id, item) {
+
+    // Replace item
     const result = await this.model.replaceOne({ _id }, item)
     if (!result.matchedCount) {
       throw new EntityNotFoundError(`Item not found: ${_id}`)
     }
     if (!result.acknowledged) {
+      throw new DatabaseAccessError()
+    }
+
+    // Adjustment hook
+    await this.postAdjustment(_id)
+
+    // Return the updated item
+    item = await this.retrieveItem(_id)
+    if (!item) {
       throw new DatabaseAccessError()
     }
     return item
@@ -428,9 +459,32 @@ export class AbstractService {
     }
   }
 
+  // should throw an error when item is invalid
+  async validateItem(_item) {
+  }
+
+  preparePatch(body, forbiddenFields = []) {
+    if (!body) {
+      throw new InvalidBodyError()
+    }
+
+    const errors = []
+    for (const field of [ "_id", "id", "uri", "created", "modified", ...forbiddenFields] ) {
+      if (body[field]) {
+        errors.push(`Field \`${field}\` can't be changed via PATCH.`)
+      }
+    }
+    if (errors.length) {
+      throw new InvalidBodyError(errors.join("\n"))
+    }
+
+    body.modified = new Date().toISOString()
+
+    return body
+  }
 }
 
-// Determines whether a query is actually empty (i.e. returns all documents).
+// Determines whether a query is actually empty (i.e. returns all documents). Only used in _count
 export function isQueryEmpty(query) {
   for (let key in query) {
     // for $and and $or, value is an array
@@ -446,5 +500,3 @@ export function isQueryEmpty(query) {
   }
   return true
 }
-
-

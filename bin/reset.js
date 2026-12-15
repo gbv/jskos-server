@@ -244,7 +244,7 @@ const services = createServices(config)
       // Adjust concordances
       if (concordanceUrisToAdjust.length) {
         log(`- adjusting extent for ${concordanceUrisToAdjust.length} concordances...`)
-        await Promise.all(concordanceUrisToAdjust.map(uri => services.concordance.postAdjustmentForConcordance(uri)))
+        await Promise.all(concordanceUrisToAdjust.map(uri => services.concordance.postAdjustment(uri)))
       }
     }
     log()

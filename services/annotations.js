@@ -16,11 +16,11 @@ export class AnnotationService extends AbstractService {
     this.config = config.annotations || {}
   }
 
-  // Wrapper around validate.annotation that also checks the `body` field and throws errors if necessary.
-  async validateAnnotation(data, options) {
+  async validateItem(data) {
+    // Wrapper around validate.annotation that also checks the `body` field and throws errors if necessary.
     // TODO: Due to an issue with lax schemas in jskos-validate (see https://github.com/gbv/jskos-validate/issues/17), we need a workaround here.
     const { body, ...rest } = data
-    const result = validate.annotation(rest, options)
+    const result = validate.annotation(rest)
     if (!result || (body && !Array.isArray(body))) {
       throw new InvalidBodyError()
     }
@@ -99,13 +99,10 @@ export class AnnotationService extends AbstractService {
     }
 
     const mongoQuery = criteria.length ? { $and: criteria } : {}
-    return this._queryItems(this.model, query, mongoQuery)
+    return this._queryItems(query, mongoQuery)
   }
 
-  async prepareAndCheckItemForAction(item, action, { admin, user, bulk }) {
-    if (action !== "create") {
-      return item
-    }
+  async preCreateAdjustment(item, { admin, user, bulk }) {
     // For type moderating, check if user is on the whitelist (except for admin=true).
     if (!admin && item.motivation == "moderating") {
       let uris = [user.uri].concat(Object.values(user.identities || {}).map(id => id.uri)).filter(uri => uri != null)
@@ -122,7 +119,7 @@ export class AnnotationService extends AbstractService {
     // Remove type property
     delete item.type
     // Validate item
-    await this.validateAnnotation(item)
+    await this.validateItem(item)
     // Add _id and URI
     delete item._id
     if (item.id) {
@@ -163,7 +160,7 @@ export class AnnotationService extends AbstractService {
 
     delete annotation["type"]
 
-    await this.validateAnnotation(annotation)
+    await this.validateItem(annotation)
 
     // Always preserve certain existing properties
     annotation.created = existing.created
@@ -177,35 +174,22 @@ export class AnnotationService extends AbstractService {
       annotation.target = { id: annotation.target }
     }
 
-    await this._replaceItem(existing._id, annotation)
-    return annotation
+    return this._replaceItem(existing._id, annotation)
   }
 
   async patch({ body, existing }) {
-    let annotation = body
-    if (!annotation) {
-      throw new InvalidBodyError()
-    }
-    annotation.modified = (new Date()).toISOString()
+    this.preparePatch(body, ["type"])
 
-    for (let key of ["_id", "id", "type", "created"]) {
-      delete annotation[key]
-    }
-
-    Object.assign(existing, annotation)
+    Object.assign(existing, body)
 
     // Change target property to object if necessary
-    if (typeof annotation.target === "string") {
-      annotation.target = { id: annotation.target }
+    if (typeof body.target === "string") {
+      body.target = { id: body.target }
     }
 
     removeNullProperties(existing)
-
-    // Validate annotation
-    await this.validateAnnotation(existing)
-
-    await this._replaceItem(existing._id, existing)
-    return existing
+    await this.validateItem(existing)
+    return this._replaceItem(existing._id, existing)
   }
 
   async createIndexes() {

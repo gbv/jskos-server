@@ -1,6 +1,6 @@
-import { AbstractService } from "./abstract.js"
+import { Service } from "./service.js"
 
-export class DataService extends AbstractService {
+export class DataService extends Service {
   async getData(req, authenticator, adjuster) {
     const uris = req.query.uri?.split("|") ?? []
     const types = this.database.types()

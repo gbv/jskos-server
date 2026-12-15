@@ -81,10 +81,6 @@ export class SchemeService extends AbstractService {
     return schemes
   }
 
-  async get(uri) {
-    return this.getScheme(uri)
-  }
-
   async getScheme(identifierOrNotation) {
     // TODO: Should we just throw an error 404 here?
     if (!identifierOrNotation) {
@@ -118,23 +114,10 @@ export class SchemeService extends AbstractService {
     }))
   }
 
-  /**
-   * Return a Promise with an array of suggestions in JSKOS format.
-   * FIXME: Avoid code duplication in services/concepts.js
-   */
-  async search(query) {
-    let search = query.query || query.search || ""
-    let results = await this.searchItems({ search, voc: query.voc })
-    const { limit, offset } = this._getLimitAndOffset(query)
-    const searchResults = results.slice(offset, offset + limit)
-    searchResults.totalCount = results.length
-    return searchResults
-  }
-
   // Write endpoints start here
 
   async updateItem({ body, existing, ...args }) {
-    let item = await this.prepareAndCheckItemForAction(body, "update")
+    let item = await this.preUpdateAdjustment(body)
 
     // Override _id, uri, and created properties
     item._id = existing._id
@@ -170,22 +153,20 @@ export class SchemeService extends AbstractService {
    * @param {string} action one of "create", "update", and "delete"
    * @returns {Object} prepared concept scheme
    */
-  async prepareAndCheckItemForAction(scheme, action) {
+  async preAdjustment(scheme) {
     if (typeof scheme !== "object") {
       throw new MalformedBodyError()
     }
-    if (["create", "update"].includes(action)) {
-      if (!validate.scheme(scheme) || !scheme.uri) {
-        throw new InvalidBodyError()
-      }
-      scheme._id = scheme.uri
-      addKeywords(scheme)
-      if (action === "update") {
-        delete scheme.created
-      }
+
+    if (!validate.scheme(scheme) || !scheme.uri) {
+      throw new InvalidBodyError()
     }
+    scheme._id = scheme.uri
+    addKeywords(scheme)
+
     return scheme
   }
+
 
   /**
    * Post-adjustments for concept schemes:
@@ -247,7 +228,7 @@ export class SchemeService extends AbstractService {
         delete update.$set.modified
       }
       await this.model.updateOne({ _id: scheme.uri }, update)
-      result.push(await this.model.findById(scheme.uri))
+      result.push(await this.retrieveItem(scheme.uri))
     }
     return result
   }

@@ -6,8 +6,6 @@ import { uuid } from "../utils/uuid.js"
 
 import { SchemeService } from "./schemes.js"
 
-const validateConcordance = validate.concordance
-
 import { MalformedRequestError, EntityNotFoundError, InvalidBodyError } from "../errors/index.js"
 
 import { AbstractService, escapeRegExp } from "./abstract.js"
@@ -66,7 +64,7 @@ export class ConcordanceService extends AbstractService {
       // For a download, return a stream
       return this.model.find(mongoQuery).lean().cursor()
     } else {
-      return this._queryItems(this.model, query, mongoQuery)
+      return this._queryItems(query, mongoQuery)
     }
   }
 
@@ -79,7 +77,7 @@ export class ConcordanceService extends AbstractService {
     }
     let result
     // First look via ID
-    result = await this.model.findById(uriOrId).lean()
+    result = await this.retrieveItem(uriOrId)
     if (result) {
       return result
     }
@@ -97,10 +95,13 @@ export class ConcordanceService extends AbstractService {
     throw new EntityNotFoundError(null, uriOrId)
   }
 
-  async prepareAndCheckItemForAction(concordance, action, { bulk }) {
-    if (action !== "create") {
-      return concordance
+  async validateItem(item) {
+    if (!validate.concordance(item)) {
+      throw new InvalidBodyError()
     }
+  }
+
+  async preCreateAdjustment(concordance, { bulk }) {
 
     // Add created and modified dates.
     const now = (new Date()).toISOString()
@@ -108,10 +109,7 @@ export class ConcordanceService extends AbstractService {
       concordance.created = now
     }
     concordance.modified = now
-    // Validate concordance
-    if (!validateConcordance(concordance)) {
-      throw new InvalidBodyError()
-    }
+    await this.validateItem(concordance)
     // Check if schemes are available and replace them with URI/notation only
     await this.schemeService.replaceSchemeProperties(concordance, ["fromScheme", "toScheme"], false)
 
@@ -135,7 +133,7 @@ export class ConcordanceService extends AbstractService {
       concordance.uri = this.uriBase + concordance._id
       concordance.notation = [concordance._id].concat((concordance.notation || []).slice(1))
     }
-    // Extent should be 0 when added; will be updated in postAdjustmentForConcordance whenever there are changes
+    // Extent should be 0 when added; will be updated in postAdjustment whenever there are changes
     concordance.extent = "0"
 
     return concordance
@@ -164,48 +162,19 @@ export class ConcordanceService extends AbstractService {
     } else {
       delete concordance.distributions
     }
-    // Validate concordance
-    if (!validateConcordance(concordance)) {
-      throw new InvalidBodyError()
-    }
 
-    await this._replaceItem(existing._id, concordance)
-    await this.postAdjustmentForConcordance(existing._id)
-    return concordance
+    await this.validateItem(concordance)
+    return this._replaceItem(existing._id, concordance)
   }
 
   async patch({ body, existing }) {
-    if (!body) {
-      throw new InvalidBodyError()
-    }
+    this.preparePatch(body, ["notation", "fromScheme", "toScheme", "extent"])
 
-    // Certain properties that shouldn't change
-    let errorMessage = ""
-    for (const prop of ["_id", "uri", "notation", "fromScheme", "toScheme", "created", "extent", "distributions"]) {
-      if (body[prop]) {
-        errorMessage += `Field \`${prop}\` can't be changed via PATCH. `
-      }
-    }
-    if (errorMessage) {
-      throw new InvalidBodyError(errorMessage)
-    }
-
-    let concordance = body
-
-    concordance.modified = (new Date()).toISOString()
-
-    Object.assign(existing, concordance)
+    Object.assign(existing, body)
 
     removeNullProperties(existing)
-
-    // Validate concordance after merge
-    if (!validateConcordance(existing)) {
-      throw new InvalidBodyError()
-    }
-
-    await this._replaceItem(existing._id, existing)
-    await this.postAdjustmentForConcordance(existing._id)
-    return existing
+    await this.validateItem(existing)
+    return this._replaceItem(existing._id, existing)
   }
 
   async deleteItem({ existing }) {
@@ -221,7 +190,7 @@ export class ConcordanceService extends AbstractService {
     return await this.database.model("mapping").countDocuments({ $or: uris.map(uri => ({ "partOf.uri": uri })) })
   }
 
-  async postAdjustmentForConcordance(uriOrId) {
+  async postAdjustment(uriOrId) {
     try {
       const concordance = await this.getItem(uriOrId)
       const count = await this.getMappingsCountForConcordance(concordance)

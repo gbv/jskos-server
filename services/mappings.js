@@ -12,18 +12,6 @@ import { MalformedRequestError, EntityNotFoundError, InvalidBodyError, BackendEr
 
 import { AbstractService, escapeRegExp, getPath } from "./abstract.js"
 
-const validateMapping = (mapping) => {
-  const valid = validate.mapping(mapping)
-  if (!valid) {
-    return false
-  }
-  // Reject mappings without concepts in `from`
-  if (jskos.conceptsOfMapping(mapping, "from").length === 0) {
-    return false
-  }
-  return true
-}
-
 function restrictQueryParameters(query, params) {
   for (let [name, value] of Object.entries(params)) {
     if (value === null) {
@@ -462,7 +450,7 @@ export class MappingService extends AbstractService {
     if (!_id) {
       throw new MalformedRequestError()
     }
-    const result = await this.model.findById(_id).lean()
+    const result = await this.retrieveItem(_id)
     if (!result) {
       throw new EntityNotFoundError(null, _id)
     }
@@ -734,10 +722,17 @@ export class MappingService extends AbstractService {
     }
   }
 
-  async prepareAndCheckItemForAction(mapping, action, { bulk, scheme } = {}) {
-    if (action !== "create") {
-      return mapping
+  async validateItem(mapping) {
+    if (!validate.mapping(mapping)) {
+      throw new InvalidBodyError()
     }
+    // Reject mappings without concepts in `from`
+    if (jskos.conceptsOfMapping(mapping, "from").length === 0) {
+      throw new InvalidBodyError()
+    }
+  }
+
+  async preCreateAdjustment(mapping, { bulk, scheme } = {}) {
 
     // Add created and modified dates.
     const now = (new Date()).toISOString()
@@ -745,10 +740,7 @@ export class MappingService extends AbstractService {
       mapping.created = now
     }
     mapping.modified = now
-    // Validate mapping
-    if (!validateMapping(mapping)) {
-      throw new InvalidBodyError()
-    }
+    await this.validateItem(mapping)
     if (mapping.partOf) {
       throw new InvalidBodyError("Property `partOf` is currently not allowed.")
     }
@@ -809,10 +801,8 @@ export class MappingService extends AbstractService {
     }
     // Add modified date.
     mapping.modified = (new Date()).toISOString()
-    // Validate mapping
-    if (!validateMapping(mapping)) {
-      throw new InvalidBodyError()
-    }
+    await this.validateItem(mapping)
+
     if (this.config.cardinality == "1-to-1" && jskos.conceptsOfMapping(mapping, "to").length > 1) {
       throw new InvalidBodyError("Only 1-to-1 mappings are supported.")
     }
@@ -839,23 +829,19 @@ export class MappingService extends AbstractService {
 
     // Update concordances if necessary
     if (existing.partOf && existing.partOf[0]) {
-      await this.concordanceService.postAdjustmentForConcordance(existing.partOf[0].uri)
+      await this.concordanceService.postAdjustment(existing.partOf[0].uri)
     }
     if (body.partOf && body.partOf[0]) {
-      await this.concordanceService.postAdjustmentForConcordance(body.partOf[0].uri)
+      await this.concordanceService.postAdjustment(body.partOf[0].uri)
     }
     return mapping
   }
 
   async patch({ body, existing }) {
-    let mapping = body
-    if (!mapping) {
-      throw new InvalidBodyError()
-    }
+    await this.preparePatch(body)
 
-    for (let key of ["_id", "uri", "created"]) {
-      delete mapping[key]
-    }
+    let mapping = body
+
     // Remove creator/contributor if there are no changes
     // TODO: Possibly check this is handleCreatorForObject
     if (mapping.creator && _.isEqual(mapping.creator, existing.creator)) {
@@ -863,13 +849,6 @@ export class MappingService extends AbstractService {
     }
     if (mapping.contributor && _.isEqual(mapping.contributor, existing.contributor)) {
       delete mapping.contributor
-    }
-    // Add modified date, except if only updating `partOf`
-    const keys = Object.keys(mapping)
-    if (keys.length === 1 && keys[0] === "partOf") {
-      delete mapping.modified
-    } else {
-      mapping.modified = (new Date()).toISOString()
     }
     // If it's part of a concordance, don't allow changing fromScheme/toScheme
     if (existing.partOf && existing.partOf.length) {
@@ -886,11 +865,7 @@ export class MappingService extends AbstractService {
       mapping.type = ["http://www.w3.org/2004/02/skos/core#mappingRelation"]
     }
     removeNullProperties(newMapping)
-
-    // Validate mapping after merge
-    if (!validateMapping(newMapping)) {
-      throw new InvalidBodyError()
-    }
+    await this.validateItem(newMapping)
     if (this.config.cardinality == "1-to-1" && jskos.conceptsOfMapping(mapping, "to").length > 1) {
       throw new InvalidBodyError("Only 1-to-1 mappings are supported.")
     }
@@ -899,10 +874,10 @@ export class MappingService extends AbstractService {
     await this._replaceItem(newMapping._id, newMapping)
     // Update concordances if necessary
     if (existing.partOf && existing.partOf[0]) {
-      await this.concordanceService.postAdjustmentForConcordance(existing.partOf[0].uri)
+      await this.concordanceService.postAdjustment(existing.partOf[0].uri)
     }
     if (body.partOf && body.partOf[0]) {
-      await this.concordanceService.postAdjustmentForConcordance(body.partOf[0].uri)
+      await this.concordanceService.postAdjustment(body.partOf[0].uri)
     }
     return newMapping
   }
@@ -912,7 +887,7 @@ export class MappingService extends AbstractService {
 
     // Update concordance if necessary
     if (existing.partOf && existing.partOf[0]) {
-      await this.concordanceService.postAdjustmentForConcordance(existing.partOf[0].uri)
+      await this.concordanceService.postAdjustment(existing.partOf[0].uri)
     }
   }
 

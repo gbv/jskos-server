@@ -418,7 +418,7 @@ async function doImport({ input, format, type, concordance }) {
     }
     if (concordanceUrisToAdjust.size) {
       log(`... adjusting extent for ${concordanceUrisToAdjust.size} concordances...`)
-      await Promise.all([...concordanceUrisToAdjust].map(uri => services.concordance.postAdjustmentForConcordance(uri)))
+      await Promise.all([...concordanceUrisToAdjust].map(uri => services.concordance.postAdjustment(uri)))
       log("... done.")
     }
   } else if (type == "concordance") {
