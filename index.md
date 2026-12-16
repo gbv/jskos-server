@@ -31,7 +31,6 @@ JSKOS Server implements the JSKOS API web service and storage for [JSKOS] data s
   - [GET /openapi.json](#get-openapijson)
   - [GET /checkAuth](#get-checkauth)
   - [POST /validate](#post-validate)
-  - [GET /validate](#get-validate)
   - [GET /data](#get-data)
   - [GET /concordances](#get-concordances)
   - [GET /concordances/:\_id](#get-concordances_id)
@@ -86,7 +85,7 @@ JSKOS Server implements the JSKOS API web service and storage for [JSKOS] data s
   - [Update an instances deployed with PM2](#update-an-instances-deployed-with-pm2)
   - [Daily Import](#daily-import)
   - [Running Behind a Reverse Proxy](#running-behind-a-reverse-proxy)
-- [Data flow](#data-flow)
+- [Architecture](#architecture)
 - [Related works](#related-works)
 - [Maintainers](#maintainers)
 - [Contribute](#contribute)
@@ -806,6 +805,7 @@ All API methods stick to the following rules, unless otherwise specified.
   - Properties can be explicitly re-added by prefixing them with `+`, e.g. `properties=-from,to,+from` will only remove the `to` property.
   - Note that the `+` sign has to be properly encoded as `%2B`, otherwise it will be interpreted as a space.
 - All `GET` endpoints (except for `/status` and those with `:_id`) offer pagination via `limit=[number]` (default: 100) and `offset=[number]` (default: 0) parameters. In the response, there will be a `Link` header like described in the [GitHub API documentation](https://developer.github.com/v3/#pagination), as well as a `X-Total-Count` header containing the total number of results. Pagination is disabled when parameter `download` is supported and given.
+- Query parameters that expect a repeatable URI (separated by `|`), also support special values `any` and `none`.
 
 #### Write access
 - `POST`/`PUT`/`PATCH`/`DELETE` requests require [authentication](#authentication) via a JWT from [login-server](https://github.com/gbv/login-server) in the header. Exception: Authentication for certain actions on certain endpoints can be disabled (see [configuration](#configuration)).
@@ -953,7 +953,7 @@ Note that certain properties from the actual configuration will not be shown in 
 ### GET /openapi.json
 
 Returns API specification as [OpenAPI Description](https://spec.openapis.org/oas/latest#openapi-description-structure).
-This does not include [Change Stream Endpoints](change-stream-endpoints) an no parameters or response format.
+This does not include [Change Stream Endpoints](change-stream-endpoints).
 
 ### GET /checkAuth
 
@@ -1079,19 +1079,6 @@ If neither `type` nor `knownSchemes` are specified, concept schemes in the data 
   ]
   ```
 
-### GET /validate
-Same as [POST /validate](#post-validate) but JSKOS data to be validated is passed via URL.
-
-* **URL Params**
-
-  `url=[url]` URL to load JSKOS data from
-
-  `type=[type]` see [POST /validate](#post-validate)
-
-  `unknownFields=[boolean]` see [POST /validate](#post-validate)
-
-  `knownSchemes=[boolean]` see [POST /validate](#post-validate)
-
 ### GET /data
 Returns data for a certain URI or URIs. Can return concept schemes, concepts, concordances, mappings, annotations, and registries. This endpoint does not offer pagination via `limit` and `offset`. It will always return all results. Furthermore, there is no certain order to the result set (but it should be consistent across requests). If a certain type of data requires authentication and the user is not authenticated, that type of data will simply not be returned.
 
@@ -1114,11 +1101,11 @@ Lists all concordances for mappings.
 
   `uri=[uri]` URIs for concordances separated by `|`
 
-  `fromScheme=[uri|notation]` only show concordances from concept scheme (URI or notation) (separated by `|`)
+  `fromScheme=[uri|notation]` only show concordances from concept scheme (URI or notation) (separated by `|`), or `any`, or `none`.
 
-  `toScheme=[uri|notation]` only show concordances to concept scheme (URI or notation) (separated by `|`)
+  `toScheme=[uri|notation]` only show concordances to concept scheme (URI or notation) (separated by `|`), or `any`, or `none`.
 
-  `creator=[creator]` only show concordances from creator (separated by `|`)
+  `creator=[creator]` only show concordances from creator (separated by `|`), or `any`, or `none`.
 
   `mode=[mode]` specify the mode for the parameters above, one of `and` (default) and `or`
 
@@ -1259,9 +1246,9 @@ Returns an array of mappings. Each mapping has a property `uri` under which the 
 
   `type=[uri1|uri2|...]` only show mappings that conform to a certain type or types (see [JSKOS Concept Mappings]) (URIs separated by `|`)
 
-  `partOf=[uri1|uri2|...]` only show mappings that are part of certain concordances (URIs separated by `|`); value `none` returns mappings that are not part of a concordance, value `any` returns mappings that are part of any concordance
+  `partOf=[uri1|uri2|...]` only show mappings that are part of certain concordances (`any`, `none`, or URIs separated by `|`).
 
-  `creator=[string1|string2|...]` only show mappings that have a certain creator (separated by `|`)
+  `creator=[string1|string2|...]` only show mappings that have a certain creator (separated by `|`), or `any`, or `none`.
 
   `annotatedBy=[uri1|uri2|...]` has annotations by user with URI(s)
 
@@ -1725,15 +1712,15 @@ Lists supported terminologies (concept schemes).
 
     // Note: The `language` parameter at other endpoints means "give me labels in these languages". That's why it should have a different name here. Until then, it is removed.
 
-  `subject=URIs` subject URI(s) to filter schemes, separated by `|`
+  `subject=URIs` subject URI(s) to filter schemes, separated by `|`, or `any`, or `none`
 
-  `license=URIs` license URI(s) to filter schemes, separated by `|`
+  `license=URIs` license URI(s) to filter schemes, separated by `|`, or `any`, or `none`
 
-  `publisher=URIs` publisher URI(s) to filter schemes, separated by `|`
+  `publisher=URIs` publisher URI(s) to filter schemes, separated by `|`, or `any`, or `none`
 
-  `partOf=URIs` filter by registry URI that is listed in `partOf` field of the scheme, separated by `|`
+  `partOf=URIs` filter by registry URI that is listed in `partOf` field of the scheme, separated by `|`, or `any`, or `none`
 
-  `versionOf=URIs` filter by URI that is listed in `versionOf` field of the scheme, separated by `|`
+  `versionOf=URIs` filter by URI that is listed in `versionOf` field of the scheme, separated by `|`, or `any`, or `none`
 
   `sort=[property]` sort the results by a certain property. Possible values: `label` (preferred or alternative label in English or other languages), `notation` (string), `created` (timestamp), `modified` (timestamp), `counter` (number after last `/` in URI)
 
@@ -2427,7 +2414,7 @@ Returns an array of annotations. Each annotation has a property `id` under which
 
   `id=[id]` specify an annotation ID
 
-  `creator=[uriOrName]` only return annotations that have a certain creator (name or URI) (separated by `|`)
+  `creator=[uriOrName]` only return annotations that have a certain creator (name or URI) (separated by `|`) or `any` or `none`
 
   `target=[target]` only return annotations with a specific target URI (e.g. a mapping URI)
 
@@ -2726,22 +2713,14 @@ The following would be an example for 2./3./4. with an Apache reverse proxy:
 
 <!-- TODO: Add example for nginx. -->
 
-## Data flow
+## Architecture
 
-JSKOS data is internally stored in a MongoDB database. The data can be read and written via [JSKOS API](#API) and imported via local command line import script. In additional there are helper scripts not shown in the diagram.
+JSKOS data is internally stored in a MongoDB database. The data can be read and written externally via [JSKOS API](#API) and internally via scripts. The following levels of abstractions exist:
 
 ```mermaid
-graph TD
-    jskos(JSKOS<br>schemes, concepts, mappings, concordances, annotations)
-    mongodb(MongoDB)
-    server <--> mongodb
-    scripts --> mongodb
-    server <-- JSKOS API --> jskos
-    jskos --CLI --> scripts
-    subgraph jskos-server [ ]
-        server[**server**]
-        scripts[**import**]
-    end
+graph LR
+    server --> router --> services --> database
+    scripts --> services
 ```
 
 ## Related works
