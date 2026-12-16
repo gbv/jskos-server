@@ -44,7 +44,7 @@ export const commonFields = {
   // TODO: media
   tool: "tool.uri",
   issue: "issue.uri",
-  issueTracke: "issueTracker.uri",
+  issueTracker: "issueTracker.uri",
   guidelines: "guidelines.uri",
   version: "version",
   versionOf: "versionOf.uri",
