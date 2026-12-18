@@ -1,6 +1,6 @@
 import { wrapAsync, wrapDownload, supportDownloadFormats, returnJSON, handleDownload } from "./utils.js"
 import { MalformedRequestError } from "../errors/index.js"
-import { Router } from "./router.js"
+import { ServiceRouter } from "./service.js"
 import { parameterRefs, downloadParameter, queryParameter } from "../utils/status.js"
 import { commonFields } from "../services/abstract.js"
 
@@ -19,7 +19,7 @@ const schemeBody = schema => ({
 })
 
 export default config => {
-  const router = new Router(config)
+  const router = new ServiceRouter(config)
   const service = router.services.scheme
   const { schemes, concepts } = config
 

@@ -1,9 +1,9 @@
 import express from "express"
-import { Router } from "./router.js"
+import { ServiceRouter } from "./service.js"
 import { wrapAsync, returnJSON } from "./utils.js"
 
 export default config => {
-  const router = new Router(config)
+  const router = new ServiceRouter(config)
   const service = router.services.validate
 
   router.endpoint(

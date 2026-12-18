@@ -1,9 +1,9 @@
 import { wrapAsync, supportDownloadFormats, returnJSON } from "./utils.js"
-import { Router } from "./router.js"
+import { ServiceRouter } from "./service.js"
 import { parameterRefs } from "../utils/status.js"
 
 export default config => {
-  const router = new Router(config)
+  const router = new ServiceRouter(config)
   const { concepts } = config
 
   if (concepts) {

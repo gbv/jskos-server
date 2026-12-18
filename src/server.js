@@ -5,10 +5,8 @@ import nocache from "nocache"
 import createRouter from "../routes/index.js"
 import { addMiddlewareProperties } from "../utils/defaults.js"
 import { serverStatus, OpenAPI } from "../utils/status.js"
-import { Authenticator } from "../utils/auth.js"
 import { urlForLinkHeader } from "../utils/url-for-link-header.js"
 import { ipcheck } from "../utils/ipcheck.js"
-import { getUser } from "../utils/users.js"
 import * as errors from "../errors/index.js"
 import expressWs from "express-ws"
 import { setupChangesApi } from "../utils/changes.js"
@@ -114,14 +112,8 @@ export async function createServer(config) {
 
   const getEndpoint = (path, operation, ...callback) => {
     app.use(path, ...callback)
-    openapi.getEndpoint(path, operation)
+    openapi.addPath(path, { get: operation }, "Service")
   }
-
-  const enableRoutes = (basePath, router, tag) => {
-    app.use(basePath, router.router)
-    openapi.enableRoutes(basePath, router.spec, tag)
-  }
-
 
   getEndpoint(
     "/status",
@@ -140,19 +132,10 @@ export async function createServer(config) {
   // IP check middleware
   app.use(ipcheck(config))
 
-  // /checkAuth
-  const authenticator = new Authenticator(config)
-  getEndpoint(
-    "/checkAuth",
-    { summary: "Check authorization and access rights", auth: "optional" },
-    authenticator.checkAuth(),
-    (req, res) => {
-      const info = { user: getUser(req) }
-      if (res.access) {
-        info.access = res.access
-      }
-      res.json(info)
-    })
+  const enableRouter = (basePath, router, tag) => {
+    app.use(basePath, router.router)
+    openapi.enableRoutes(basePath, router.spec, tag)
+  }
 
   // Database check middleware
   app.use((req, res, next) => {
@@ -176,16 +159,17 @@ export async function createServer(config) {
   for (let type of ["schemes", "mappings", "concordances", "annotations", "registries"]) {
     if (config[type]) {
       const path = type === "schemes" ? "voc" : type
-      enableRoutes(`/${path}`, createRouter[type](config), tags[type])
+      enableRouter(`/${path}`, createRouter[type](config), tags[type])
     }
   }
   if (config.concepts) {
-    enableRoutes("", createRouter.concepts(config), "Concepts")
+    enableRouter("", createRouter.concepts(config), "Concepts")
   }
 
   // These routes are always enabled
-  enableRoutes("/data", createRouter.data(config), "General")
-  enableRoutes("/validate", createRouter.validate(config), "General")
+  enableRouter("/checkAuth", createRouter.checkauth(config), "Service")
+  enableRouter("/data", createRouter.data(config), "General")
+  enableRouter("/validate", createRouter.validate(config), "General")
 
   // Error handling
   app.use((error, req, res, next) => {

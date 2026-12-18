@@ -4,7 +4,7 @@ import { Strategy as AnonymousStrategy } from "passport-anonymous"
 
 passport.use(new AnonymousStrategy())
 
-import { expandIdentities } from "./users.js"
+import { expandIdentities } from "../utils/users.js"
 import { ForbiddenAccessError } from "../errors/index.js"
 import allTypes from "../utils/types.js"
 

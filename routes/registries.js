@@ -1,7 +1,7 @@
-import { Router } from "./router.js"
+import { ServiceRouter } from "./service.js"
 
 export default config => {
-  const router = new Router(config)
+  const router = new ServiceRouter(config)
   const { registries } = config
 
   if (registries) {

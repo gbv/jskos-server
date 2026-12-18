@@ -243,10 +243,6 @@ export class OpenAPI {
     }
   }
 
-  getEndpoint(path, operation) {
-    this.addPath(path, { get: operation }, "Service")
-  }
-
   enableRoutes(basePath, paths, tag) {
     for (let [path,item] of Object.entries(paths)) {
       this.addPath(basePath + path, item, tag)

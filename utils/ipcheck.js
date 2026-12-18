@@ -71,6 +71,5 @@ export const ipcheck = config => {
     } else {
       next()
     }
-
   }
 }
