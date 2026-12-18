@@ -1840,6 +1840,15 @@ describe("Express Server", () => {
 
   describe("GET /voc/concepts", () => {
 
+    it("requires uri parameter", done => {
+      chai.request.execute(app)
+        .get("/voc/concepts")
+        .end((err, res) => {
+          res.should.have.status(400)
+          done()
+        })
+    })
+
     it("should GET all four DDC concepts", done => {
       chai.request.execute(app)
         .get("/voc/concepts")

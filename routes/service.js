@@ -54,7 +54,9 @@ export class ServiceRouter extends Router {
     if (config) {
       const name = service.modelName[0]
       const path = "/:_id"
-      this.about("get", path, { summary: `Get ${name}`, auth: config.auth, parameters: parameterRefs("properties") })
+      this.about("get", path, {
+        summary: `Get ${name}`, auth: config.auth, parameters: parameterRefs("properties"),
+      })
       this.router.get(
         path,
         this.authenticate(config.auth),

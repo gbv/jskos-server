@@ -7,7 +7,7 @@ export default config => {
   router.endpoint(
     "get",
     "",
-    "Get objects by URI",
+    { summary: "Get objects by URI" },
     router.authenticate(false),
     supportDownloadFormats([]),
     wrapAsync(async req => router.services.data.getData(req, router.authenticator, router.adjust)),

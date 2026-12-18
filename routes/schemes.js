@@ -1,5 +1,4 @@
 import { wrapAsync, wrapDownload, supportDownloadFormats, returnJSON, handleDownload } from "./utils.js"
-import { MalformedRequestError } from "../errors/index.js"
 import { ServiceRouter } from "./service.js"
 import { parameterRefs, downloadParameter, queryParameter } from "../utils/status.js"
 import { commonFields } from "../services/abstract.js"
@@ -70,7 +69,6 @@ export default config => {
 
   if (concepts) {
     const conceptService = router.services.concept
-
     router.endpoint(
       "get",
       "/top",
@@ -112,9 +110,6 @@ export default config => {
       router.authenticate(concepts.read.auth),
       supportDownloadFormats(["json", "ndjson"]),
       wrapAsync(async (req) => {
-        if (!req.query.uri) {
-          throw new MalformedRequestError("Parameter `uri` (URI of a vocabulary) is required for endpoint /voc/concepts")
-        }
         const query = { ...req.query, voc: req.query.uri }
         delete query.uri
         return await conceptService.queryItems(query)
@@ -135,13 +130,7 @@ export default config => {
           parameters: [schemeUriParameter("URI of the concept scheme", { required: true })],
         },
         router.authenticate(concepts.delete.auth),
-        router.bodyParser,
-        wrapAsync(async (req) => {
-          return await conceptService.deleteConceptsFromScheme({
-            scheme: req.existing,
-            setApi: req.query.setApi,
-          })
-        }),
+        wrapAsync(async (req) => conceptService.deleteConceptsFromScheme(req.query.uri)),
         (req, res) => res.sendStatus(204),
       )
     }

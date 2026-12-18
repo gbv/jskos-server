@@ -308,13 +308,11 @@ export class ConceptService extends AbstractService {
     })
   }
 
-  async deleteConceptsFromScheme({ uri, scheme, setApi = false }) {
-    if (!uri && !scheme) {
+  async deleteConceptsFromScheme(uri) {
+    if (!uri) {
       throw new MalformedRequestError()
     }
-    if (uri && !scheme) {
-      scheme = await this.schemeService.getScheme(uri)
-    }
+    const scheme = await this.schemeService.getScheme(uri)
     if (!scheme) {
       throw new EntityNotFoundError(`Could not find scheme with URI ${uri} to delete concepts from.`)
     }
@@ -329,7 +327,6 @@ export class ConceptService extends AbstractService {
     await this.postAdjustmentsForItems({
       schemeUrisToAdjust: [uri],
       conceptUrisWithNarrower: [],
-      setApi,
     })
   }
 
