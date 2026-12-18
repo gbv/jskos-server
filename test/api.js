@@ -257,15 +257,6 @@ describe("Express Server", () => {
         })
     })
 
-    it("should GET status.schema.json", done => {
-      chai.request.execute(app)
-        .get("/status.schema.json")
-        .end((err, res) => {
-          res.should.have.status(200)
-          done()
-        })
-    })
-
   })
 
   describe("GET /openapi.json", () => {

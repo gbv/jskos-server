@@ -107,9 +107,6 @@ export async function createServer(config) {
     res.render("base", openapi.description)
   })
 
-  // JSON Schema for /status
-  app.use("/status.schema.json", express.static(__dirname + "/status.schema.json"))
-
   const getEndpoint = (path, operation, ...callback) => {
     app.use(path, ...callback)
     openapi.addPath(path, { get: operation }, "Service")

@@ -15,7 +15,7 @@
   "scripts": {
     "test": "NODE_ENV=test mocha --exit --timeout 60000 --slow 2000",
     "coverage": "NODE_ENV=test c8 --reporter=text --skip-full mocha --exit --timeout 60000 --slow 2000",
-    "loc": "cloc $(git ls-files)",
+    "loc": "cloc $(git ls-files); cloc --include-ext=js $(git ls-files -- ':!test/') | grep JavaScript | sed 's/JavaScript/js no test/'",
     "deps": "madge -i dependencies.png -x '^(test|errors)' .",
     "start": "nodemon server.js",
     "mongodb": "./bin/mongodb.js",

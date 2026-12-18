@@ -118,7 +118,7 @@ Configuration is also affected by environment variable `NODE_ENV` being either `
 
 #### Validation of configuration
 
-The provided configuration files (user config and environment config) will be validated with the provided [JSON Schema](https://json-schema.org) file under `config/config.schema.json` (public URI: https://gbv.github.io/jskos-server/status.schema.json). If validation fails, **JSON Server will refuse to start!** Please check whether your configuration is correct after each change. If there is something wrong, the console output will try to provide you with enough detail to fix the issue.
+The provided configuration files (user config and environment config) will be validated with the provided [JSON Schema](https://json-schema.org) file under `config/config.schema.json` (public URI: <https://gbv.github.io/jskos-server/status.schema.json>). If validation fails, **JSON Server will refuse to start!** Please check whether your configuration is correct after each change. If there is something wrong, the console output will try to provide you with enough detail to fix the issue.
 
 Function `validateConfig` is exported for [used as module](#use-as-module):
 
@@ -824,7 +824,7 @@ Returns a status object.
 
 *This endpoint is going to be replaced by [/openapi.json](#get-openapijson) so use the latter, of possible. The status object also contains full OpenAPI description in field `openapi` to facilitate switching from /status to /openapi.json*.
 
-There is a [JSON Schema](https://json-schema.org) for the format of this endpoint. It is available under `/status.schema.json` for every jskos-server installation (starting from version 1.0.0). The most recent schema can be accessed here: https://gbv.github.io/jskos-server/status.schema.json
+There is a [JSON Schema](https://json-schema.org) for the format of this endpoint. The most recent schema can be accessed at <https://gbv.github.io/jskos-server/status.schema.json>.
 
 Note that certain properties from the actual configuration will not be shown in the result for `/status`:
 - `verbosity`
